@@ -22,8 +22,19 @@ export default function DemoSetup() {
         interests: ['shoes', 'accessories', 'collectibles', 'music'],
         name: name ?? 'Alex',
       })
-      .then(() => setDone(true));
-  }, [name, speed, theme]);
+      .then(async () => {
+        if (seller === '1' && !services.draws.getSnapshot().creators.me) {
+          await services.user.applyAsSeller({
+            fullName: `${name ?? 'Alex'} Morgan`,
+            tiktok: '@alexsells',
+            categories: ['shoes', 'accessories'],
+            about: 'Sneakers and watches.',
+          });
+          services.admin.setCreatorStatus('me', 'approved');
+        }
+        setDone(true);
+      });
+  }, [name, speed, theme, seller]);
   if (!done) return null;
   return <Redirect href={(to && to.startsWith('/') ? to : '/home') as never} />;
 }
