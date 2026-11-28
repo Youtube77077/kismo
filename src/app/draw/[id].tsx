@@ -21,6 +21,7 @@ import {
   Share,
   StyleSheet,
   TextInput,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
 } from 'react-native';
@@ -99,7 +100,12 @@ function ChatLine({ m }: { m: ChatMessage }) {
         </Txt>
         <View style={styles.chatTextRow}>
           {purchase ? <Ticket size={13} color={colors.lime} strokeWidth={2.4} /> : null}
-          <Txt variant="caption" color={colors.text} numberOfLines={2} style={{ flexShrink: 1 }}>
+          <Txt
+            variant="caption"
+            color={colors.text}
+            numberOfLines={2}
+            style={[{ flexShrink: 1 }, styles.chatShadow]}
+          >
             {m.text}
           </Txt>
         </View>
@@ -418,6 +424,8 @@ function WinnerCard({ draw, mine }: { draw: Draw; mine: boolean }) {
 export default function DrawRoom() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
+  const compact = screenH < 760;
   const { draws, creators, chat, now } = useDraws();
   const speed = useApp((s) => s.world.speed);
   const user = useUser();
@@ -502,7 +510,7 @@ export default function DrawRoom() {
     <View style={styles.root}>
       <ItemImage
         image={draw.item.images[0]}
-        style={styles.stream}
+        style={[styles.stream, compact && { height: '48%' }]}
         animated
         label={draw.item.title}
       />
@@ -622,7 +630,7 @@ export default function DrawRoom() {
             <>
               <ScrollView
                 ref={chatRef}
-                style={styles.chat}
+                style={[styles.chat, compact && { maxHeight: 92 }]}
                 contentContainerStyle={{ gap: space(1), paddingTop: space(2) }}
                 onContentSizeChange={() => chatRef.current?.scrollToEnd({ animated: true })}
                 showsVerticalScrollIndicator={false}
@@ -863,6 +871,11 @@ const styles = StyleSheet.create({
     paddingRight: space(6),
   },
   chatTextRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  chatShadow: {
+    textShadowColor: 'rgba(0,0,0,0.9)',
+    textShadowRadius: 6,
+    textShadowOffset: { width: 0, height: 1 },
+  },
   systemDot: {
     width: 26,
     height: 26,

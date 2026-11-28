@@ -195,3 +195,72 @@ describe('seeded demo win', () => {
     expect(trialBalance(w.ledger)).toBe(0);
   });
 });
+
+describe('stress run', () => {
+  it('survives a long, fast session with many random user actions', () => {
+    const rng = createRng(99);
+    let w: World = {
+      ...topUp(createWorld(NOW, createRng(98), seedFn, { winForMe: true }), 500_000),
+      speed: 20,
+    };
+    let bought = 0;
+    let refused = 0;
+    for (let i = 0; i < 4000; i++) {
+      w = tick(w, 500, rng, seedFn).world;
+      if (i % 4 === 0) {
+        const live = Object.values(w.draws).filter(
+          (d) => d.status === 'live' && d.creatorId !== 'me',
+        );
+        const target = live[rng.int(0, Math.max(0, live.length - 1))];
+        if (target) {
+          try {
+            w = buyTickets(w, target.id, rng.pick([1, 5, 10]), 'You').world;
+            bought++;
+          } catch (e) {
+            expect(e).toBeInstanceOf(ActionError);
+            refused++;
+          }
+        }
+      }
+      if (i % 500 === 0) w = topUp(w, 50_000);
+      if (i === 100) {
+        w = createDraw(
+          w,
+          {
+            title: 'Stress lamp',
+            detail: '',
+            category: 'tech',
+            value: 20_000,
+            images: [{ kind: 'art', art: 'camera' }],
+            ticketPrice: 200,
+            totalTickets: 100,
+            minTickets: null,
+            ifNotSoldOut: 'run',
+            durationMinutes: 15,
+          },
+          me,
+          seedFn,
+        ).world;
+      }
+    }
+    expect(bought).toBeGreaterThan(200);
+    expect(refused).toBeGreaterThanOrEqual(0);
+    expect(trialBalance(w.ledger)).toBe(0);
+    expect(balanceOf(w.ledger, Accounts.me)).toBeGreaterThanOrEqual(0);
+    for (const d of Object.values(w.draws)) {
+      expect(d.holders.reduce((s, h) => s + h.count, 0)).toBe(d.ticketsSold);
+      if (d.status === 'complete') {
+        expect(
+          verifyDraw({
+            serverSeed: d.serverSeed,
+            seedHash: d.seedHash,
+            publicInput: d.publicInput!,
+            ticketCount: d.ticketsSold,
+            winningTicket: d.winningTicket!,
+          }).valid,
+        ).toBe(true);
+      }
+    }
+    expect(w.ledger.length).toBeLessThan(6000);
+  });
+});
