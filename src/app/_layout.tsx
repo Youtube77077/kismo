@@ -3,15 +3,15 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } fro
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ImageStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
+  type SharedValue,
   Easing,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -20,6 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { SimulatorDriver } from '@/components/SimulatorDriver';
 import { haptics } from '@/lib/haptics';
 import { ToastHost } from '@/components/Toast';
+import { WinCelebrationHost } from '@/components/WinCelebration';
 import { ScreenTimeGuard } from '@/components/ScreenTimeGuard';
 import { setDisplayCurrency } from '@/lib/money';
 import { useReady, useUser } from '@/services';
@@ -39,41 +40,99 @@ const WORD_W = 968;
 const WORD_H = 248;
 const SPLASH_W = 220;
 const SCALE = SPLASH_W / WORD_W;
-const STEP_MS = 120;
+const FRAME = 1 / 30;
+const INTRO_S = 1.6;
+const BLUR_SAMPLES = [0, 0.008, 0.016, 0.024];
+const BLUR_OPACITY = [1, 0.32, 0.2, 0.1];
 let splashShown = false;
+
+function selectorAmount(time: number, index: number) {
+  'worklet';
+  const freq = 2;
+  const decay = 9;
+  const duration = 0.1;
+  const t = time - index * FRAME;
+  if (t < duration) return 100 * (1 - Math.min(1, Math.max(0, t / duration)));
+  const amp = -100 / duration;
+  const w = freq * Math.PI * 2;
+  return (amp * Math.sin((t - duration) * w)) / Math.exp(decay * (t - duration)) / w;
+}
+
+function scaleWobble(time: number, index: number) {
+  'worklet';
+  const t = time - 0.06 * index;
+  if (t < 0) return 0;
+  return (50 * Math.cos(2 * t * 2 * Math.PI)) / Math.exp(8 * t);
+}
 
 function Letter({
   src,
   x,
   w,
   index,
-  reduce,
+  time,
 }: {
   src: number;
   x: number;
   w: number;
   index: number;
-  reduce: boolean;
+  time: SharedValue<number>;
 }) {
-  const t = useSharedValue(reduce ? 1 : 0);
-  useEffect(() => {
-    if (reduce) return;
-    t.set(withDelay(index * STEP_MS, withSpring(1, { damping: 11, stiffness: 220, mass: 0.6 })));
-  }, [t, index, reduce]);
-  const style = useAnimatedStyle(() => ({
-    opacity: Math.min(1, t.value * 2),
-    transform: [{ translateY: (1 - t.value) * 22 }, { scale: 0.4 + t.value * 0.6 }],
-  }));
+  const frame = {
+    position: 'absolute' as const,
+    left: x * SCALE,
+    top: 0,
+    width: w * SCALE,
+    height: WORD_H * SCALE,
+  };
   return (
-    <Animated.Image
-      source={src}
-      resizeMode="contain"
-      style={[
-        { position: 'absolute', left: x * SCALE, top: 0, width: w * SCALE, height: WORD_H * SCALE },
-        style,
-      ]}
-    />
+    <>
+      {BLUR_SAMPLES.map((lag, k) => (
+        <LetterSample
+          key={lag}
+          src={src}
+          frame={frame}
+          index={index}
+          time={time}
+          lag={lag}
+          weight={BLUR_OPACITY[k]!}
+        />
+      ))}
+    </>
   );
+}
+
+function LetterSample({
+  src,
+  frame,
+  index,
+  time,
+  lag,
+  weight,
+}: {
+  src: number;
+  frame: ImageStyle;
+  index: number;
+  time: SharedValue<number>;
+  lag: number;
+  weight: number;
+}) {
+  const style = useAnimatedStyle(() => {
+    const t = time.value - lag;
+    const a = selectorAmount(t, index) / 100;
+    const grow = Math.max(0, 1 - a);
+    const scale = grow * (1 + scaleWobble(t, index) / 100);
+    let opacity = Math.min(1, grow * 1.5);
+    if (lag > 0) {
+      const moving = Math.abs(selectorAmount(time.value, index) - selectorAmount(t, index));
+      opacity *= weight * Math.min(1, moving / 6);
+    }
+    return {
+      opacity,
+      transform: [{ translateY: a * WORD_H * SCALE * 0.6 }, { scale }],
+    };
+  });
+  return <Animated.Image source={src} resizeMode="contain" style={[frame, style]} />;
 }
 
 function SplashOverlay({ ready }: { ready: boolean }) {
@@ -82,18 +141,21 @@ function SplashOverlay({ ready }: { ready: boolean }) {
   const [introDone, setIntroDone] = useState(splashShown);
   const overlay = useSharedValue(1);
   const exit = useSharedValue(0);
+  const time = useSharedValue(0);
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
     if (splashShown) return;
-    const total = reduce ? 300 : LETTERS.length * STEP_MS + 520;
-    const h = reduce ? undefined : setTimeout(() => haptics.light(), LETTERS.length * STEP_MS);
+    if (reduce) time.set(INTRO_S);
+    else time.set(withTiming(INTRO_S, { duration: INTRO_S * 1000, easing: Easing.linear }));
+    const total = reduce ? 300 : 1300;
+    const h = reduce ? undefined : setTimeout(() => haptics.light(), 260);
     const t = setTimeout(() => setIntroDone(true), total);
     return () => {
       if (h) clearTimeout(h);
       clearTimeout(t);
     };
-  }, [reduce]);
+  }, [reduce, time]);
 
   useEffect(() => {
     if (!ready || !introDone || gone) return;
@@ -124,7 +186,7 @@ function SplashOverlay({ ready }: { ready: boolean }) {
         style={[{ width: SPLASH_W, height: WORD_H * SCALE }, group]}
       >
         {LETTERS.map((l, i) => (
-          <Letter key={l.key} src={l.src} x={l.x} w={l.w} index={i} reduce={reduce} />
+          <Letter key={l.key} src={l.src} x={l.x} w={l.w} index={i} time={time} />
         ))}
       </Animated.View>
     </Animated.View>
@@ -179,6 +241,7 @@ function Shell({ ready }: { ready: boolean }) {
         <SimulatorDriver />
         {ready ? <ScreenTimeGuard /> : null}
         <ToastHost />
+        {ready ? <WinCelebrationHost /> : null}
         <SplashOverlay ready={ready} />
       </View>
     </NavThemeProvider>

@@ -11,7 +11,8 @@ import type { ComponentProps } from 'react';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { services, useDraws } from '@/services';
+import { services, useDraws, useUser } from '@/services';
+import { ME } from '@/sim/types';
 import { fixed, makeStyles, space, ThemeScope, useTheme } from '@/theme';
 
 import { Tap } from './Tap';
@@ -38,8 +39,15 @@ function Bar({ state, navigateToTab }: BarProps) {
   const insets = useSafeAreaInsets();
   const { c } = useTheme();
   const s = useStyles();
-  const { shows } = useDraws();
+  const { shows, draws } = useDraws();
+  const user = useUser();
   const liveCount = Object.values(shows).filter((x) => x.status === 'live').length;
+  const newResults = Object.values(draws).filter(
+    (d) =>
+      (d.status === 'complete' || d.status === 'refunded') &&
+      d.holders.some((h) => h.buyer === ME) &&
+      !user.seenDraws.includes(d.id),
+  ).length;
   return (
     <View style={[s.wrap, { paddingBottom: Math.max(insets.bottom, space(1)) }]}>
       {state.routes
@@ -50,10 +58,17 @@ function Bar({ state, navigateToTab }: BarProps) {
           const m = meta[route.name]!;
           const Icon = m.icon;
           const isLives = route.name === 'lives';
+          const count = route.name === 'activity' && !focused ? newResults : 0;
           return (
             <Tap
               key={route.key}
-              accessibilityLabel={isLives ? `${m.label}, ${liveCount} live now` : m.label}
+              accessibilityLabel={
+                isLives
+                  ? `${m.label}, ${liveCount} live now`
+                  : count
+                    ? `${m.label}, ${count} new results`
+                    : m.label
+              }
               accessibilityState={{ selected: focused }}
               accessibilityRole="tab"
               scaleTo={0.92}
@@ -70,6 +85,13 @@ function Bar({ state, navigateToTab }: BarProps) {
                   strokeWidth={focused ? 2.4 : 1.9}
                 />
                 {isLives && liveCount > 0 ? <View style={s.dot} /> : null}
+                {count > 0 ? (
+                  <View style={s.count} testID="activity-badge">
+                    <Txt variant="label" color={fixed.white} style={s.countText}>
+                      {count > 9 ? '9+' : count}
+                    </Txt>
+                  </View>
+                ) : null}
               </View>
               <Txt
                 variant="label"
@@ -109,6 +131,21 @@ const useStyles = makeStyles((c) => ({
   },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, height: 52 },
   label: { letterSpacing: 0.1, fontSize: 10 },
+  count: {
+    position: 'absolute',
+    top: -6,
+    right: -10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: fixed.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: c.bg,
+  },
+  countText: { fontSize: 10, lineHeight: 12, letterSpacing: 0 },
   dot: {
     position: 'absolute',
     top: -2,

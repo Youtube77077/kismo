@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { avatarFor } from '@/data/avatars';
 import { fixed, useTheme } from '@/theme';
 
 import { Txt } from './Txt';
@@ -69,9 +70,10 @@ export function Avatar({
   size?: number;
   ring?: boolean;
   live?: boolean;
-  photo?: string | null;
+  photo?: string | number | null;
 }) {
   const { c } = useTheme();
+  const source = photo ?? avatarFor(name);
   const gap = live ? Math.max(2, Math.round(size * 0.05)) : 0;
   const inner = size - gap * 2 - (live ? Math.max(2, size * 0.04) * 2 : 0);
   const face = (
@@ -89,9 +91,9 @@ export function Avatar({
         ring && !live && { borderWidth: 2, borderColor: c.text },
       ]}
     >
-      {photo ? (
+      {source ? (
         <Image
-          source={{ uri: photo }}
+          source={typeof source === 'string' ? { uri: source } : source}
           style={{ width: '100%', height: '100%' }}
           contentFit="cover"
         />

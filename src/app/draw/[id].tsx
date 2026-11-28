@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { BuyButton } from '@/components/BuyButton';
 import { CreatorLine } from '@/components/Cards';
-import { Confetti } from '@/components/Confetti';
 import { Countdown } from '@/components/Countdown';
 import { ItemImage } from '@/components/ItemImage';
 import { Money } from '@/components/Money';
@@ -216,7 +215,6 @@ export default function ListingPage() {
           </Tap>
         )}
       </View>
-      {iWon ? <Confetti burstKey={draw.id} count={50} /> : null}
     </Screen>
   );
 }

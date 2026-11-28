@@ -45,6 +45,21 @@ it on your own computer with your Apple ID using a sideloading tool.
 3. In AltStore, go to **My Apps → +** and pick the file.
 4. Trust the developer profile and turn on Developer Mode as in steps 5–6 above.
 
+### AltStore source (automatic updates)
+
+Every build of the `claude/app-playbook-kb34f7` branch is published as a release with the IPA
+and an AltStore source file. Add this source once in AltStore (**Browse → Sources → +**):
+
+```
+https://github.com/Youtube77077/kismo/releases/latest/download/source.json
+```
+
+AltStore then shows each new build as an update. The latest IPA on its own is always at:
+
+```
+https://github.com/Youtube77077/kismo/releases/latest/download/Kismo.ipa
+```
+
 ### Good to know
 
 - With a free Apple ID the app runs for **7 days**, then needs to be re-signed

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ChevronRight, Flame, Search, SearchX, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { RefreshControl, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { Money } from '@/components/Money';
 import { TileSkeleton } from '@/components/Skeleton';
 import { EmptyState } from '@/components/StateViews';
 import { Tap } from '@/components/Tap';
+import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categories, categoryLabel, subLabel, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
@@ -71,6 +72,7 @@ export default function HomeScreen() {
   const [filter, setFilter] = useState<Filter>(user.interests.length ? 'foryou' : 'all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 450);
     return () => clearTimeout(t);
@@ -123,6 +125,12 @@ export default function HomeScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draws, shows, creators, query, filter, user.interests]);
 
+  const refresh = () => {
+    setRefreshing(true);
+    haptics.light();
+    setTimeout(() => setRefreshing(false), 700);
+  };
+
   const chips: { id: Filter; label: string }[] = [
     ...(user.interests.length ? [{ id: 'foryou' as const, label: 'For you' }] : []),
     { id: 'all', label: 'All' },
@@ -151,7 +159,11 @@ export default function HomeScreen() {
           {user.streak.days > 0 ? (
             <Tap
               accessibilityLabel={`${user.streak.days} day watch streak`}
-              onPress={() => router.navigate('/profile')}
+              onPress={() =>
+                toast(`${user.streak.days}-day streak`, {
+                  body: 'Watch any live show once a day to keep it going. No buying needed.',
+                })
+              }
               style={s.streak}
               haptic="tap"
             >
@@ -174,6 +186,14 @@ export default function HomeScreen() {
         contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={refresh}
+            tintColor={c.text}
+            colors={[c.text]}
+          />
+        }
       >
         <View style={s.search}>
           <Search size={18} color={c.muted} />

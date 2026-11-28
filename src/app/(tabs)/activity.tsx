@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -9,7 +9,7 @@ import {
   Undo2,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +25,7 @@ import { Tap } from '@/components/Tap';
 import { Txt } from '@/components/Txt';
 import { formatMoney } from '@/lib/money';
 import { formatAgo } from '@/lib/time';
-import { useDraws, useWallet, type Transaction } from '@/services';
+import { services, useDraws, useUser, useWallet, type Transaction } from '@/services';
 import { ticketsOf } from '@/sim/engine';
 import { ME, type Draw } from '@/sim/types';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
@@ -75,6 +75,17 @@ export default function ActivityScreen() {
         .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)),
     };
   }, [draws]);
+
+  const finishedIds = [...wins, ...past].map((d) => d.id).join(',');
+  const user = useUser();
+  const seen = user.seenDraws;
+  useFocusEffect(
+    useCallback(() => {
+      const ids = finishedIds ? finishedIds.split(',') : [];
+      const fresh = ids.filter((id) => !seen.includes(id));
+      if (fresh.length) services.user.update({ seenDraws: [...seen, ...fresh].slice(-300) });
+    }, [finishedIds, seen]),
+  );
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: 'active', label: 'Active', count: active.length },

@@ -43,7 +43,6 @@ import { economics } from '@config/economics';
 
 import { Avatar } from './Avatar';
 import { BuyButton } from './BuyButton';
-import { Confetti } from './Confetti';
 import { Countdown } from './Countdown';
 import { ItemImage } from './ItemImage';
 import { LiveBadge } from './LiveBadge';
@@ -731,7 +730,6 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
         )}
       </View>
 
-      {iWon && active ? <Confetti burstKey={draw.id} count={50} /> : null}
       {showGuide ? <Guide price={price} onClose={closeGuide} /> : null}
       <ItemsSheet
         show={show}
