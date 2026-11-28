@@ -669,7 +669,8 @@ export default function DrawRoom() {
                   {draw.item.title}
                 </Txt>
                 <Txt variant="caption" color={colors.muted} numberOfLines={1}>
-                  Worth {formatCoins(draw.item.value)} · {draw.item.detail}
+                  Worth {formatCoins(draw.item.value)}
+                  {draw.item.detail ? ` · ${draw.item.detail}` : ''}
                 </Txt>
               </View>
               {draw.status === 'scheduled' ? (

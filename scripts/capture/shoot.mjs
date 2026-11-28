@@ -147,6 +147,33 @@ const flows = {
     }
     await ctx.close();
   },
+  async seller(browser) {
+    const { ctx, page } = await newPage(browser);
+    await page.goto(`${base}/demo?to=${encodeURIComponent('/create')}&speed=2`);
+    await wait(2500);
+    await shot(page, '30-create-empty');
+    await page.getByTestId('go-live').click();
+    await wait(500);
+    await shot(page, '31-create-error');
+    await page.getByLabel('Demo image watch diver').click();
+    await page.getByLabel('Item name').fill('Green-dial diver, 40mm');
+    await clickText(page, 'Watches');
+    await page.getByLabel('Item value in coins').fill('780');
+    await page.getByLabel('Ticket price in coins').fill('5');
+    await clickText(page, '200 tickets');
+    await wait(500);
+    await scrollBy(page, 700);
+    await wait(500);
+    await shot(page, '32-create-earnings');
+    await page.getByTestId('go-live').click();
+    await wait(4000);
+    await shot(page, '33-host-room');
+    await ctx.close();
+    await flows.route(browser, '/creator/lena', '34-creator-profile');
+    await flows.route(browser, '/creator/lena', '35-creator-profile-scrolled', {
+      actions: (p) => scrollBy(p, 700).then(() => wait(600)),
+    });
+  },
   async route(browser, path, name, { delay = 2000, actions } = {}) {
     const { ctx, page } = await newPage(browser);
     await page.goto(`${base}/demo?to=${encodeURIComponent(path)}`);
@@ -161,6 +188,7 @@ const browser = await chromium.launch();
 try {
   if (!only.length || only.includes('onboarding')) await flows.onboarding(browser);
   if (only.includes('room')) await flows.room(browser);
+  if (only.includes('seller')) await flows.seller(browser);
   const routes = (process.env.ROUTES ?? '').split(',').filter(Boolean);
   for (const r of routes) {
     const [path, name] = r.split('=');

@@ -1,11 +1,265 @@
-import { Screen, TopBar } from '@/components/Screen';
-import { Txt } from '@/components/Txt';
+import { router, useLocalSearchParams } from 'expo-router';
+import { BadgeCheck, CalendarDays, MapPin, Radio, Star, Trophy } from 'lucide-react-native';
+import { useMemo } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-export default function Placeholder() {
+import { Avatar } from '@/components/Avatar';
+import { Button } from '@/components/Button';
+import { DrawCard } from '@/components/DrawCard';
+import { ItemImage } from '@/components/ItemImage';
+import { Screen, TopBar } from '@/components/Screen';
+import { EmptyState, ErrorState } from '@/components/StateViews';
+import { toast } from '@/components/Toast';
+import { Txt } from '@/components/Txt';
+import { categoryLabel } from '@/data/categories';
+import { itemTemplates } from '@/data/seed';
+import { formatCount } from '@/lib/money';
+import { createRng } from '@/lib/rng';
+import { formatAgo } from '@/lib/time';
+import { services, useDraws, useUser } from '@/services';
+import { DAY, MINUTE } from '@/sim/engine';
+import { ME } from '@/sim/types';
+import { colors, radius, space } from '@/theme';
+
+function Stat({ value, label }: { value: string; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Txt variant="heading">{value}</Txt>
+      <Txt variant="caption" color={colors.muted}>
+        {label}
+      </Txt>
+    </View>
+  );
+}
+
+export default function CreatorProfile() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const { creators, draws, now } = useDraws();
+  const user = useUser();
+  const creator = id ? creators[id] : undefined;
+  const isMe = id === ME;
+  const following = !!id && user.follows.includes(`creator:${id}`);
+
+  const { active, finished } = useMemo(() => {
+    const mine = Object.values(draws).filter((d) => d.creatorId === id);
+    return {
+      active: mine.filter((d) => ['live', 'closing', 'drawing', 'scheduled'].includes(d.status)),
+      finished: mine
+        .filter((d) => d.status === 'complete' || d.status === 'refunded')
+        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)),
+    };
+  }, [draws, id]);
+
+  const history = useMemo(() => {
+    if (!id || isMe) return [];
+    const rng = createRng(id.split('').reduce((h, c) => h * 31 + c.charCodeAt(0), 11) >>> 0);
+    const own = itemTemplates.filter((t) => t.creatorId === id);
+    return Array.from({ length: Math.min(6, own.length * 3) }, (_, i) => {
+      const t = own[i % own.length]!;
+      return {
+        key: `${id}-${i}`,
+        title: t.title,
+        art: t.art,
+        tickets: t.totalTickets,
+        winner: rng.int(1, t.totalTickets),
+        minutes: rng.int(18, 95),
+        at: now - (i * 2 + rng.int(1, 3)) * DAY - rng.int(0, 600) * MINUTE,
+      };
+    });
+  }, [id, isMe, now]);
+
+  if (!creator && !isMe) {
+    return (
+      <Screen>
+        <TopBar />
+        <View style={{ padding: space(2) }}>
+          <ErrorState
+            title="We couldn’t find this creator"
+            fix="They may have left Kismo. Go back and pick another draw."
+            onRetry={() => router.replace('/home')}
+          />
+        </View>
+      </Screen>
+    );
+  }
+
+  const name = creator?.name ?? (user.name.trim() || 'You');
+  const completed =
+    (creator?.pastDraws ?? 0) + finished.filter((d) => d.status === 'complete').length;
+
   return (
     <Screen>
-      <TopBar title="creatorid" />
-      <Txt>Coming next</Txt>
+      <TopBar title={isMe ? 'Your profile' : creator?.handle} />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
+      >
+        <Animated.View entering={FadeInDown.duration(260)} style={styles.head}>
+          <Avatar name={name} size={88} ring />
+          <View style={styles.nameRow}>
+            <Txt variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
+              {name}
+            </Txt>
+            {creator?.verified ? (
+              <BadgeCheck
+                size={22}
+                color={colors.text}
+                strokeWidth={2.2}
+                accessibilityLabel="Verified"
+              />
+            ) : null}
+          </View>
+          <View style={styles.metaRow}>
+            {creator?.city ? (
+              <View style={styles.meta}>
+                <MapPin size={14} color={colors.muted} />
+                <Txt variant="caption" color={colors.muted}>
+                  {creator.city}
+                </Txt>
+              </View>
+            ) : null}
+            <View style={styles.meta}>
+              <CalendarDays size={14} color={colors.muted} />
+              <Txt variant="caption" color={colors.muted}>
+                Joined {formatAgo(now - (creator?.joinedAt ?? now))}
+              </Txt>
+            </View>
+          </View>
+          <Txt align="center" color={colors.text} style={styles.bio}>
+            {creator?.bio ?? 'New on Kismo.'}
+          </Txt>
+          {creator?.categories?.length ? (
+            <Txt variant="caption" color={colors.muted}>
+              {creator.categories.map(categoryLabel).join(' · ')}
+            </Txt>
+          ) : null}
+        </Animated.View>
+
+        <View style={styles.stats}>
+          <Stat
+            value={creator?.rating ? `${creator.rating.toFixed(1)}` : '–'}
+            label={creator?.ratingCount ? `${creator.ratingCount} ratings` : 'No ratings yet'}
+          />
+          <View style={styles.statDivider} />
+          <Stat value={formatCount(completed)} label="Completed" />
+          <View style={styles.statDivider} />
+          <Stat
+            value={formatCount((creator?.followers ?? 0) + (following ? 1 : 0))}
+            label="Followers"
+          />
+        </View>
+
+        {isMe ? (
+          <Button label="Start a draw" icon={Radio} onPress={() => router.push('/create')} />
+        ) : (
+          <Button
+            label={following ? 'Following' : 'Follow'}
+            variant={following ? 'secondary' : 'inverse'}
+            onPress={() => {
+              services.user.update({
+                follows: following
+                  ? user.follows.filter((f) => f !== `creator:${id}`)
+                  : [...user.follows, `creator:${id}`],
+              });
+              if (!following)
+                toast(`Following ${creator?.name.split(' ')[0]}`, {
+                  body: 'You’ll see their draws first.',
+                });
+            }}
+          />
+        )}
+
+        {active.length > 0 ? (
+          <View style={styles.section}>
+            <Txt variant="heading">Live and upcoming</Txt>
+            {active.map((d) => (
+              <DrawCard key={d.id} draw={d} creator={creator} />
+            ))}
+          </View>
+        ) : null}
+
+        <View style={styles.section}>
+          <Txt variant="heading">Past draws</Txt>
+          {finished.length === 0 && history.length === 0 ? (
+            <EmptyState
+              icon={Trophy}
+              title={isMe ? 'No draws yet' : 'Nothing here yet'}
+              body={
+                isMe
+                  ? 'Your finished draws will show up here.'
+                  : 'Their finished draws will show up here.'
+              }
+              action={isMe ? 'Start your first draw' : undefined}
+              onAction={isMe ? () => router.push('/create') : undefined}
+            />
+          ) : null}
+          {finished.map((d) => (
+            <View key={d.id} style={styles.past}>
+              <ItemImage image={d.item.images[0]} style={styles.pastThumb} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt variant="subheading" numberOfLines={1}>
+                  {d.item.title}
+                </Txt>
+                <Txt variant="caption" color={colors.muted}>
+                  {d.status === 'refunded'
+                    ? 'Refunded'
+                    : `${d.ticketsSold} tickets · ticket #${d.winningTicket} won`}{' '}
+                  · {formatAgo(now - (d.completedAt ?? now))}
+                </Txt>
+              </View>
+            </View>
+          ))}
+          {history.map((h) => (
+            <View key={h.key} style={styles.past}>
+              <ItemImage image={{ kind: 'art', art: h.art }} style={styles.pastThumb} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Txt variant="subheading" numberOfLines={1}>
+                  {h.title}
+                </Txt>
+                <Txt variant="caption" color={colors.muted} numberOfLines={1}>
+                  Sold out in {h.minutes} min · ticket #{h.winner} won · {formatAgo(now - h.at)}
+                </Txt>
+              </View>
+              <Star size={14} color={colors.text} fill={colors.text} />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: space(2), gap: space(2.5) },
+  head: { alignItems: 'center', gap: space(1) },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: space(1),
+    maxWidth: '100%',
+  },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space(2) },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  bio: { maxWidth: 340 },
+  stats: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    paddingVertical: space(2),
+  },
+  stat: { flex: 1, alignItems: 'center', gap: 2 },
+  statDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
+  section: { gap: space(1.5) },
+  past: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: space(1.25),
+  },
+  pastThumb: { width: 56, height: 56, borderRadius: radius.sm },
+});
