@@ -13,7 +13,7 @@ import Animated, {
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws, useUser, useWallet } from '@/services';
-import { ActionError, capFor, ticketsOf } from '@/sim/engine';
+import { ActionError, capFor, ticketRanges, ticketsOf } from '@/sim/engine';
 import { ME, type Draw } from '@/sim/types';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
@@ -24,9 +24,7 @@ import { Txt } from './Txt';
 const PICKS = [2, 5, 10, 20];
 
 function myRanges(draw: Draw) {
-  return draw.holders
-    .filter((h) => h.buyer === ME)
-    .map((h) => (h.count === 1 ? `#${h.first}` : `#${h.first}–${h.first + h.count - 1}`));
+  return ticketRanges(draw, ME);
 }
 
 export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?: string }) {
@@ -221,9 +219,16 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
               </Txt>
             </View>
           ) : (
-            <Txt style={s.price} color={fixed.black}>
-              {soldOut ? 'Sold out' : atCap ? 'Limit reached' : formatMoney(oneTotal)}
-            </Txt>
+            <View style={s.mainInner}>
+              <Txt style={s.price} color={fixed.black}>
+                {soldOut ? 'Sold out' : atCap ? 'Limit reached' : formatMoney(oneTotal)}
+              </Txt>
+              {soldOut || atCap ? null : (
+                <Txt variant="caption" color={fixed.black} style={{ opacity: 0.7 }}>
+                  1 ticket
+                </Txt>
+              )}
+            </View>
           )}
         </Tap>
         <Tap
@@ -260,7 +265,7 @@ const useStyles = makeStyles((c) => ({
     fontFamily: fonts.bold,
     fontSize: 24,
     lineHeight: 28,
-    letterSpacing: -0.5,
+    letterSpacing: 0,
     fontVariant: ['tabular-nums'],
   },
   more: {

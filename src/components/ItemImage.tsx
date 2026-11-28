@@ -10,6 +10,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { photos } from '@/data/photos';
 import type { ImageRef } from '@/sim/types';
 import { useTheme } from '@/theme';
 
@@ -46,6 +47,13 @@ export function ItemImage({ image, style, animated, label }: Props) {
     <View style={{ flex: 1, backgroundColor: c.surfaceHigh }} />
   ) : image.kind === 'art' ? (
     <ItemArt art={image.art} />
+  ) : image.kind === 'photo' ? (
+    <Image
+      source={photos[image.photo]}
+      style={StyleSheet.absoluteFill}
+      contentFit="cover"
+      transition={200}
+    />
   ) : (
     <Image
       source={{ uri: image.uri }}

@@ -1,8 +1,7 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Clock, Lock, ShieldCheck, Ticket, Trophy, Users } from 'lucide-react-native';
-import { useCallback, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
@@ -10,7 +9,6 @@ import { BuyButton } from '@/components/BuyButton';
 import { CreatorLine } from '@/components/Cards';
 import { Confetti } from '@/components/Confetti';
 import { Countdown } from '@/components/Countdown';
-import { DrawReel } from '@/components/DrawReel';
 import { ItemImage } from '@/components/ItemImage';
 import { Money } from '@/components/Money';
 import { ProgressBar } from '@/components/ProgressBar';
@@ -22,9 +20,8 @@ import { categoryLabel, subLabel } from '@/data/categories';
 import { allInPrice } from '@/lib/fees';
 import { displayCurrency, formatIn, formatMoney } from '@/lib/money';
 import { services, useDraws } from '@/services';
-import { capFor, ticketsOf } from '@/sim/engine';
+import { capFor, ticketRanges, ticketsOf } from '@/sim/engine';
 import { ME } from '@/sim/types';
-import { useApp } from '@/store';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 import type { CurrencyCode } from '@config/currencies';
 
@@ -33,26 +30,8 @@ export default function ListingPage() {
   const insets = useSafeAreaInsets();
   const s = useStyles();
   const { c } = useTheme();
-  const { draws, creators, now } = useDraws();
-  const speed = useApp((st) => st.world.speed);
+  const { draws, creators } = useDraws();
   const draw = id ? draws[id] : undefined;
-  const [reel, setReel] = useState(false);
-  const [landed, setLanded] = useState(false);
-  const [party, setParty] = useState(0);
-
-  const [seen, setSeen] = useState(draw?.status);
-  if (draw && draw.status !== seen) {
-    setSeen(draw.status);
-    if (draw.status === 'drawing') {
-      setReel(true);
-      setLanded(false);
-    }
-  }
-  const onLanded = useCallback(() => {
-    setLanded(true);
-    setReel(false);
-    setParty((p) => p + 1);
-  }, []);
 
   if (draw?.showId) return <Redirect href={`/live/${draw.showId}`} />;
   if (!draw) {
@@ -74,15 +53,10 @@ export default function ListingPage() {
   const mine = ticketsOf(draw, ME);
   const cap = capFor(draw);
   const fee = services.wallet.quote(draw.ticketPrice, 1).fees;
-  const showReel = reel && (draw.status === 'drawing' || draw.status === 'complete');
-  const revealed = !!draw.winningTicket && !showReel && (draw.status === 'complete' || landed);
+  const revealed = !!draw.winningTicket && draw.status === 'complete';
   const iWon = revealed && draw.winner === ME;
   const isHost = draw.creatorId === ME;
-  const reelMs =
-    draw.status === 'drawing' ? ((draw.phaseEndsAt ?? now) - now) / Math.max(1, speed) - 300 : 800;
-  const ranges = draw.holders
-    .filter((h) => h.buyer === ME)
-    .map((h) => (h.count === 1 ? `#${h.first}` : `#${h.first}–${h.first + h.count - 1}`));
+  const ranges = ticketRanges(draw, ME);
 
   return (
     <Screen>
@@ -90,30 +64,13 @@ export default function ListingPage() {
       <ScrollView contentContainerStyle={[s.content, { paddingBottom: space(4) }]}>
         <View>
           <ItemImage image={draw.item.images[0]} style={s.hero} label={draw.item.title} />
-          {draw.status === 'closing' ? (
+          {draw.status === 'closing' || draw.status === 'drawing' ? (
             <Animated.View entering={FadeIn} style={s.heroOverlay}>
-              <Txt variant="label" color={fixed.pink}>
-                SALES CLOSED
-              </Txt>
-              <Txt variant="title" color={fixed.white}>
-                Drawing in{' '}
-                {Math.max(
-                  1,
-                  Math.ceil(((draw.phaseEndsAt ?? now) - now) / Math.max(1, speed) / 1000),
-                )}
+              <ActivityIndicator color={fixed.white} />
+              <Txt variant="heading" color={fixed.white} align="center">
+                {draw.status === 'closing' ? 'Sales closed' : 'Picking a winning ticket…'}
               </Txt>
             </Animated.View>
-          ) : null}
-          {showReel && draw.winningTicket ? (
-            <View style={s.heroOverlay}>
-              <DrawReel
-                total={draw.ticketsSold}
-                winner={draw.winningTicket}
-                durationMs={reelMs}
-                seed={draw.id}
-                onLanded={onLanded}
-              />
-            </View>
           ) : null}
         </View>
 
@@ -135,7 +92,7 @@ export default function ListingPage() {
 
         {revealed ? (
           <Animated.View
-            entering={ZoomIn.springify().damping(14)}
+            entering={FadeIn.duration(250)}
             style={[s.winner, iWon && { backgroundColor: fixed.lime, borderColor: fixed.lime }]}
           >
             <Txt variant="label" color={iWon ? fixed.black : c.muted}>
@@ -147,7 +104,7 @@ export default function ListingPage() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1) }}>
               <Avatar name={draw.winner === ME ? 'You' : (draw.winner ?? '?')} size={24} />
               <Txt variant="subheading" color={iWon ? fixed.black : c.text}>
-                {iWon ? 'That’s you!' : draw.winner}
+                {iWon ? 'That’s your ticket!' : `${draw.winner} won`}
               </Txt>
             </View>
           </Animated.View>
@@ -184,7 +141,7 @@ export default function ListingPage() {
             <View style={s.mine}>
               <Ticket size={14} color={c.text} />
               <Txt variant="caption" numberOfLines={1} style={{ flexShrink: 1 }}>
-                You have {mine} · {ranges.join(', ')}
+                Your tickets: {ranges.join(', ')}
               </Txt>
             </View>
           ) : null}
@@ -223,8 +180,8 @@ export default function ListingPage() {
             style={s.rule}
           >
             <ShieldCheck size={16} color={c.text} />
-            <Txt variant="caption" style={{ flex: 1, fontFamily: fonts.semibold }}>
-              Provably fair · check the proof
+            <Txt variant="caption" style={{ flex: 1 }}>
+              See how the winner is picked
             </Txt>
           </Tap>
         </View>
@@ -259,9 +216,7 @@ export default function ListingPage() {
           </Tap>
         )}
       </View>
-      {party > 0 && revealed ? (
-        <Confetti burstKey={`${draw.id}-${party}`} count={iWon ? 110 : 60} />
-      ) : null}
+      {iWon ? <Confetti burstKey={draw.id} count={50} /> : null}
     </Screen>
   );
 }

@@ -11,12 +11,14 @@ export function Chip({
   onPress,
   icon: Icon,
   small,
+  testID,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
   icon?: LucideIcon;
   small?: boolean;
+  testID?: string;
 }) {
   const { c } = useTheme();
   const s = useStyles();
@@ -26,13 +28,14 @@ export function Chip({
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       haptic="tap"
+      testID={testID}
       style={[s.chip, small && s.small, selected && s.selected]}
     >
       {Icon ? <Icon size={16} color={selected ? c.inverse : c.text} strokeWidth={2} /> : null}
       <Txt
         variant="caption"
         color={selected ? c.inverse : c.text}
-        style={{ fontFamily: fonts.semibold }}
+        style={selected ? { fontFamily: fonts.bold } : undefined}
       >
         {label}
       </Txt>

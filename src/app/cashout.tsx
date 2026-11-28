@@ -70,7 +70,7 @@ function Scanner({ round, label, onDone }: { round?: boolean; label: string; onD
         {label}
       </Txt>
       <Txt variant="caption" tone="muted" align="center">
-        Demo: no camera is used. In the real app this opens your camera.
+        Hold your ID inside the frame.
       </Txt>
     </View>
   );
@@ -284,7 +284,7 @@ export default function CashOut() {
               testID="cashout-confirm"
             />
             <Txt variant="caption" tone="muted" align="center">
-              Demo only. No real money moves.
+              Usually arrives in 1–2 working days.
             </Txt>
           </Animated.View>
         )}

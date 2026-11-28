@@ -25,7 +25,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { DemoBadge } from '@/components/DemoBadge';
 import { ItemImage } from '@/components/ItemImage';
 import { Money } from '@/components/Money';
 import { goBack } from '@/components/Screen';
@@ -222,7 +221,7 @@ function CreateForm() {
       }
     } catch {
       toast('Couldn’t open your photos', {
-        body: 'Allow photo access in Settings, or pick a demo image below.',
+        body: 'Allow photo access in Settings, or pick a sample image below.',
         tone: 'error',
       });
     }
@@ -286,7 +285,6 @@ function CreateForm() {
         </Tap>
         <View style={s.headerTitle}>
           <Txt variant="subheading">Start selling</Txt>
-          <DemoBadge />
         </View>
         <View style={s.iconBtn} />
       </View>
@@ -473,7 +471,7 @@ function CreateForm() {
                 return (
                   <Tap
                     key={art}
-                    accessibilityLabel={`Demo image ${art.replace('-', ' ')}`}
+                    accessibilityLabel={`Sample image ${art.replace('-', ' ')}`}
                     accessibilityState={{ selected: on }}
                     onPress={() => toggleArt(art)}
                     style={[s.photo, on && s.photoOn]}

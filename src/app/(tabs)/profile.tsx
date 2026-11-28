@@ -2,12 +2,11 @@ import { router } from 'expo-router';
 import {
   BadgeCheck,
   BarChart3,
-  Flame,
+  Camera,
   CreditCard,
   Globe,
   ChevronRight,
   HeartHandshake,
-  Info,
   Moon,
   Pencil,
   Radio,
@@ -20,21 +19,19 @@ import {
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
+import * as ImagePicker from 'expo-image-picker';
 import { Alert, Platform, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { DemoBadge } from '@/components/DemoBadge';
 import { Logo } from '@/components/Logo';
 import { Money } from '@/components/Money';
 import { Sheet } from '@/components/Sheet';
 import { Tap } from '@/components/Tap';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
-import { categoryLabel } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
-import { badgesFor } from '@/lib/badges';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws, useUser, useWallet } from '@/services';
 import type { Appearance } from '@/theme/provider';
@@ -96,15 +93,42 @@ export default function ProfileScreen() {
   const { balance } = useWallet();
   const { creators } = useDraws();
   const sellerStatus = creators.me?.status;
-  const { draws } = useDraws();
-  const wins = Object.values(draws).filter((d) => d.winner === 'me').length;
-  const badges = badgesFor(user, wins, sellerStatus === 'approved');
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user.name);
   const [sheet, setSheet] = useState(false);
   const [amount, setAmount] = useState(TOPUPS[1]!);
   const [busy, setBusy] = useState(false);
   const display = user.name.trim() || 'Add your name';
+
+  const pickPhoto = async () => {
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        toast('We need access to your photos', {
+          body: 'Allow photo access in Settings to add a picture.',
+          tone: 'error',
+        });
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.4,
+        base64: true,
+      });
+      const asset = res.canceled ? undefined : res.assets[0];
+      if (!asset) return;
+      const photo = asset.base64
+        ? `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`
+        : asset.uri;
+      services.user.update({ photo });
+      haptics.success();
+      toast('Looking good!', { body: 'Your new profile picture is saved.' });
+    } catch {
+      toast('Couldn’t open your photos', { body: 'Try again in a moment.', tone: 'error' });
+    }
+  };
 
   const save = () => {
     services.user.update({ name: name.trim() });
@@ -129,13 +153,12 @@ export default function ProfileScreen() {
       router.replace('/onboarding');
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Reset the demo? This clears your answers, tickets and balance.'))
-        run();
+      if (globalThis.confirm?.('Start over? This clears your answers, tickets and balance.')) run();
       return;
     }
-    Alert.alert('Reset the demo?', 'This clears your answers, tickets and balance.', [
+    Alert.alert('Start over?', 'This clears your answers, tickets and balance.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset', style: 'destructive', onPress: run },
+      { text: 'Start over', style: 'destructive', onPress: run },
     ]);
   };
 
@@ -143,11 +166,20 @@ export default function ProfileScreen() {
     <View style={[s.screen, { paddingTop: insets.top }]}>
       <View style={s.header}>
         <Txt variant="title">Profile</Txt>
-        <DemoBadge />
       </View>
       <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
         <View style={s.profile}>
-          <Avatar name={user.name.trim() || 'You'} size={60} ring />
+          <Tap
+            accessibilityLabel={user.photo ? 'Change profile picture' : 'Add a profile picture'}
+            onPress={pickPhoto}
+            style={s.photo}
+            testID="profile-photo"
+          >
+            <Avatar name={user.name.trim() || 'You'} size={72} photo={user.photo} />
+            <View style={s.photoBadge}>
+              <Camera size={14} color={c.inverse} />
+            </View>
+          </Tap>
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             {editing ? (
               <TextInput
@@ -180,11 +212,11 @@ export default function ProfileScreen() {
                 <Pencil size={14} color={c.muted} />
               </Tap>
             )}
-            <Txt variant="caption" tone="muted" numberOfLines={1}>
-              {user.interests.length
-                ? user.interests.map(categoryLabel).join(' · ')
-                : 'No interests picked'}
-            </Txt>
+            <Tap accessibilityLabel="Edit your name" onPress={() => setEditing(true)}>
+              <Txt variant="caption" tone="muted">
+                {editing ? 'Press done to save' : 'Tap your name or picture to change them'}
+              </Txt>
+            </Tap>
           </View>
         </View>
 
@@ -193,9 +225,6 @@ export default function ProfileScreen() {
             BALANCE
           </Txt>
           <Money cents={balance} variant="display" />
-          <Txt variant="caption" tone="muted">
-            Demo balance. No real payments are made.
-          </Txt>
           <View style={{ flexDirection: 'row', gap: space(1), marginTop: space(1) }}>
             <Button
               label="Add funds"
@@ -212,51 +241,6 @@ export default function ProfileScreen() {
             />
           </View>
         </View>
-
-        <View style={s.badgeHead}>
-          <Txt variant="label" tone="muted">
-            YOUR BADGES · {badges.filter((b) => b.earned).length}/{badges.length}
-          </Txt>
-          {user.streak.days > 0 ? (
-            <View style={s.streakPill}>
-              <Flame size={14} color={c.pinkText} fill={c.pinkText} />
-              <Txt variant="caption" style={{ fontFamily: fonts.semibold }}>
-                {user.streak.days}-day streak
-              </Txt>
-            </View>
-          ) : null}
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ gap: space(1), paddingHorizontal: space(2) }}
-          style={{ marginHorizontal: -space(2) }}
-        >
-          {badges.map((b) => (
-            <View
-              key={b.id}
-              style={[s.badge, !b.earned && { opacity: 0.55 }]}
-              accessible
-              accessibilityLabel={`${b.title}. ${b.earned ? 'Earned' : b.hint}`}
-            >
-              <View style={[s.badgeIcon, b.earned && { backgroundColor: c.text }]}>
-                <b.icon size={20} color={b.earned ? c.inverse : c.muted} />
-              </View>
-              <Txt variant="caption" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>
-                {b.title}
-              </Txt>
-              {b.earned ? (
-                <Txt variant="label" tone="muted">
-                  EARNED
-                </Txt>
-              ) : (
-                <View style={s.badgeBar}>
-                  <View style={[s.badgeFill, { width: `${Math.round(b.progress * 100)}%` }]} />
-                </View>
-              )}
-            </View>
-          ))}
-        </ScrollView>
 
         <Txt variant="label" tone="muted" style={s.group}>
           APPEARANCE
@@ -356,8 +340,8 @@ export default function ProfileScreen() {
         />
         <Row
           icon={Sparkles}
-          title="Personalise again"
-          hint="Redo your interests"
+          title="Change your interests"
+          hint="Pick what you want to see more of"
           onPress={() => {
             services.user.update({ onboarded: false });
             router.replace('/onboarding');
@@ -365,34 +349,23 @@ export default function ProfileScreen() {
         />
 
         <Txt variant="label" tone="muted" style={s.group}>
-          DEMO
+          MORE
         </Txt>
         <Row
           icon={BarChart3}
           title="Admin panel"
-          hint="Approvals, revenue and simulator speed"
+          hint="Approvals, revenue and speed"
           onPress={() => router.push('/admin')}
           testID="profile-admin"
-        />
-        <Row
-          icon={Info}
-          title="About this demo"
-          hint="Simulated people, no real payments"
-          onPress={() =>
-            toast('This is a demo', {
-              body: 'Prices are shown in euros, but no real payments or ID checks happen. Everyone else here is simulated.',
-              tone: 'info',
-            })
-          }
         />
 
         <View style={s.footer}>
           <Logo version="wordmark" height={18} />
         </View>
-        <Tap accessibilityLabel="Reset the demo" onPress={reset} style={s.reset}>
+        <Tap accessibilityLabel="Start over" onPress={reset} style={s.reset}>
           <RotateCcw size={14} color={c.muted} />
           <Txt variant="caption" tone="muted">
-            Reset demo
+            Start over
           </Txt>
         </Tap>
       </ScrollView>
@@ -417,7 +390,7 @@ export default function ProfileScreen() {
             ))}
           </View>
           <Txt variant="caption" tone="muted">
-            Demo only, no card is charged. In the real app this opens a normal card checkout.
+            Paid with your saved card. You can add or change cards in Payment methods.
           </Txt>
           <Button
             label={`Add ${formatMoney(amount)}`}
@@ -433,6 +406,20 @@ export default function ProfileScreen() {
 }
 
 const useStyles = makeStyles((c) => ({
+  photo: { width: 72, height: 72 },
+  photoBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: c.text,
+    borderWidth: 2,
+    borderColor: c.bg,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   screen: { flex: 1, backgroundColor: c.bg },
   header: {
     flexDirection: 'row',

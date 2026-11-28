@@ -22,6 +22,7 @@ type Props = {
   prefix?: string;
   testID?: string;
   autoFocus?: boolean;
+  autoCapitalize?: TextInputProps['autoCapitalize'];
 };
 
 export function TextField({
@@ -40,6 +41,7 @@ export function TextField({
   prefix,
   testID,
   autoFocus,
+  autoCapitalize,
 }: Props) {
   const s = useStyles();
   const { c } = useTheme();
@@ -80,6 +82,7 @@ export function TextField({
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
           testID={testID}
+          autoCapitalize={autoCapitalize}
         />
       </View>
       {error ? (

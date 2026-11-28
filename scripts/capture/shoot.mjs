@@ -81,6 +81,11 @@ try {
         `${base}/demo?to=${encodeURIComponent(route)}&theme=${theme}&seller=${route === '/create' ? 1 : 0}`,
       );
       await wait(4000);
+      if (route === '/lives') {
+        await shot(page, `${i++}-how-it-works${t}`);
+        await page.getByTestId('guide-close').first().click();
+        await wait(500);
+      }
       await shot(page, `${i++}-${name}${t}`);
       if (route === '/lives') {
         await page.getByTestId('buy-ticket-more').first().click();

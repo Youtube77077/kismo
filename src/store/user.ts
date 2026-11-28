@@ -24,7 +24,10 @@ export type SavedCard = {
 
 export type SellerApplication = {
   tiktok: string;
+  instagram: string;
+  youtube: string;
   fullName: string;
+  sellAnything: boolean;
   categories: Category[];
   about: string;
   appliedAt: number;
@@ -35,6 +38,7 @@ export type UserProfile = {
   ageConfirmed: boolean;
   birthdate: string | null;
   name: string;
+  photo: string | null;
   interests: Category[];
   goal: Goal;
   appearance: Appearance;
@@ -52,6 +56,7 @@ export type UserProfile = {
   hearts: number;
   seenDraws: string[];
   celebrated: string[];
+  seenLiveGuide: boolean;
 };
 
 export const defaultUser: UserProfile = {
@@ -59,6 +64,7 @@ export const defaultUser: UserProfile = {
   ageConfirmed: false,
   birthdate: null,
   name: '',
+  photo: null,
   interests: [],
   goal: 'win',
   appearance: 'dark',
@@ -82,6 +88,7 @@ export const defaultUser: UserProfile = {
   hearts: 0,
   seenDraws: [],
   celebrated: [],
+  seenLiveGuide: false,
 };
 
 export { economics } from '@config/economics';

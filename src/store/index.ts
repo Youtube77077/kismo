@@ -164,7 +164,13 @@ export const useApp = create<AppState>()(
       applySeller: (app) =>
         set((s) => {
           const now = s.world.now;
-          const handle = app.tiktok.replace(/^@/, '').trim().toLowerCase() || 'newseller';
+          const social = [app.tiktok, app.instagram, app.youtube].find((h) => h.trim());
+          const handle =
+            (social ?? app.fullName)
+              .replace(/^@/, '')
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9._]/g, '') || 'newseller';
           const me: Creator = {
             ...meAsCreator(s.user, now),
             name: app.fullName.trim(),

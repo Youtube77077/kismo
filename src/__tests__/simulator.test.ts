@@ -17,6 +17,7 @@ import {
   nextItemOf,
   nextItemStartsAt,
   tick,
+  ticketRanges,
   ticketsOf,
   topUp,
   validateDraw,
@@ -368,5 +369,20 @@ describe('show order and up next', () => {
     expect(
       nextItemStartsAt(quietShow.world.shows[quietShow.showId]!, quietShow.world.draws, 1),
     ).toBeNull();
+  });
+});
+
+describe('ticket numbers', () => {
+  it('lists a buyer’s ticket numbers as ranges', () => {
+    const draw = {
+      holders: [
+        { buyer: 'me', first: 1, count: 3 },
+        { buyer: 'ana', first: 4, count: 2 },
+        { buyer: 'me', first: 6, count: 1 },
+      ],
+    } as unknown as Draw;
+    expect(ticketRanges(draw, 'me')).toEqual(['#1–3', '#6']);
+    expect(ticketRanges(draw, 'ana')).toEqual(['#4–5']);
+    expect(ticketRanges(draw, 'nobody')).toEqual([]);
   });
 });

@@ -7,7 +7,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ListingTile, ShowTile } from '@/components/Cards';
 import { Chip } from '@/components/Chip';
-import { DemoBadge } from '@/components/DemoBadge';
 import { Logo } from '@/components/Logo';
 import { Money } from '@/components/Money';
 import { TileSkeleton } from '@/components/Skeleton';
@@ -147,7 +146,6 @@ export default function HomeScreen() {
           testID="home-logo"
         >
           <Logo version="wordmark" height={22} />
-          <DemoBadge />
         </Tap>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1) }}>
           {user.streak.days > 0 ? (

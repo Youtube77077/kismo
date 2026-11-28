@@ -19,7 +19,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 
-import { DemoBadge } from '@/components/DemoBadge';
 import { Screen, TopBar } from '@/components/Screen';
 import { Slider } from '@/components/Slider';
 import { EmptyState } from '@/components/StateViews';
@@ -376,11 +375,10 @@ export default function Admin() {
       router.replace('/onboarding');
     };
     if (Platform.OS === 'web') {
-      if (globalThis.confirm?.('Reset the demo? This clears your answers, tickets and coins.'))
-        run();
+      if (globalThis.confirm?.('Start over? This clears your answers, tickets and balance.')) run();
       return;
     }
-    Alert.alert('Reset the demo?', 'This clears your answers, tickets and coins.', [
+    Alert.alert('Start over?', 'This clears your answers, tickets and balance.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Reset', style: 'destructive', onPress: run },
     ]);
@@ -388,7 +386,7 @@ export default function Admin() {
 
   return (
     <Screen>
-      <TopBar title="Admin" right={<DemoBadge />} />
+      <TopBar title="Admin" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >
@@ -471,8 +469,8 @@ export default function Admin() {
             ))}
           </View>
           <Txt variant="caption" color={c.muted}>
-            Speeds up buyers, chat and deliveries for live demos. The draw animation always runs in
-            real time.
+            Speeds up buyers, chat and deliveries for presentations. The draw animation always runs
+            in real time.
           </Txt>
         </View>
 
@@ -507,10 +505,10 @@ export default function Admin() {
           </>
         ) : null}
 
-        <Tap accessibilityLabel="Reset the demo" onPress={reset} style={styles.reset}>
+        <Tap accessibilityLabel="Start over" onPress={reset} style={styles.reset}>
           <RotateCcw size={14} color={c.muted} />
           <Txt variant="caption" color={c.muted}>
-            Reset demo
+            Start over
           </Txt>
         </Tap>
       </ScrollView>

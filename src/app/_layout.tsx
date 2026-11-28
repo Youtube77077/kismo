@@ -1,10 +1,4 @@
-import {
-  SpaceGrotesk_400Regular,
-  SpaceGrotesk_500Medium,
-  SpaceGrotesk_600SemiBold,
-  SpaceGrotesk_700Bold,
-  useFonts,
-} from '@expo-google-fonts/space-grotesk';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -23,7 +17,6 @@ import Animated, {
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { Logo } from '@/components/Logo';
 import { SimulatorDriver } from '@/components/SimulatorDriver';
 import { haptics } from '@/lib/haptics';
 import { ToastHost } from '@/components/Toast';
@@ -35,62 +28,89 @@ import { fixed, palettes, ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+const LETTERS = [
+  { key: 'k', src: require('@assets/brand/letters/k.png'), x: 1, w: 199 },
+  { key: 'i', src: require('@assets/brand/letters/i.png'), x: 211, w: 94 },
+  { key: 's', src: require('@assets/brand/letters/s.png'), x: 317, w: 180 },
+  { key: 'm', src: require('@assets/brand/letters/m.png'), x: 508, w: 241 },
+  { key: 'o', src: require('@assets/brand/letters/o.png'), x: 761, w: 207 },
+];
+const WORD_W = 968;
+const WORD_H = 248;
+const SPLASH_W = 220;
+const SCALE = SPLASH_W / WORD_W;
+const STEP_MS = 120;
+let splashShown = false;
+
+function Letter({
+  src,
+  x,
+  w,
+  index,
+  reduce,
+}: {
+  src: number;
+  x: number;
+  w: number;
+  index: number;
+  reduce: boolean;
+}) {
+  const t = useSharedValue(reduce ? 1 : 0);
+  useEffect(() => {
+    if (reduce) return;
+    t.set(withDelay(index * STEP_MS, withSpring(1, { damping: 11, stiffness: 220, mass: 0.6 })));
+  }, [t, index, reduce]);
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.min(1, t.value * 2),
+    transform: [{ translateY: (1 - t.value) * 22 }, { scale: 0.4 + t.value * 0.6 }],
+  }));
+  return (
+    <Animated.Image
+      source={src}
+      resizeMode="contain"
+      style={[
+        { position: 'absolute', left: x * SCALE, top: 0, width: w * SCALE, height: WORD_H * SCALE },
+        style,
+      ]}
+    />
+  );
+}
+
 function SplashOverlay({ ready }: { ready: boolean }) {
   const reduce = useReducedMotion();
-  const [gone, setGone] = useState(false);
-  const [introDone, setIntroDone] = useState(false);
+  const [gone, setGone] = useState(splashShown);
+  const [introDone, setIntroDone] = useState(splashShown);
   const overlay = useSharedValue(1);
-  const mark = useSharedValue(0);
-  const ring = useSharedValue(0);
-  const word = useSharedValue(0);
   const exit = useSharedValue(0);
 
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {});
-    if (reduce) {
-      mark.set(withTiming(1, { duration: 200 }));
-      word.set(withTiming(1, { duration: 200 }));
-      const t = setTimeout(() => setIntroDone(true), 400);
-      return () => clearTimeout(t);
-    }
-    mark.set(withSpring(1, { damping: 9, stiffness: 180, mass: 0.8 }));
-    ring.set(withDelay(180, withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) })));
-    word.set(withDelay(520, withTiming(1, { duration: 320, easing: Easing.out(Easing.cubic) })));
-    const h = setTimeout(() => haptics.light(), 120);
-    const t = setTimeout(() => setIntroDone(true), 1250);
+    if (splashShown) return;
+    const total = reduce ? 300 : LETTERS.length * STEP_MS + 520;
+    const h = reduce ? undefined : setTimeout(() => haptics.light(), LETTERS.length * STEP_MS);
+    const t = setTimeout(() => setIntroDone(true), total);
     return () => {
-      clearTimeout(h);
+      if (h) clearTimeout(h);
       clearTimeout(t);
     };
-  }, [mark, ring, word, reduce]);
+  }, [reduce]);
 
   useEffect(() => {
-    if (!ready || !introDone) return;
-    exit.set(withTiming(1, { duration: 360, easing: Easing.in(Easing.cubic) }));
+    if (!ready || !introDone || gone) return;
+    splashShown = true;
+    exit.set(withTiming(1, { duration: 380, easing: Easing.in(Easing.cubic) }));
     overlay.set(
       withDelay(
-        80,
+        60,
         withTiming(0, { duration: 320 }, (done) => {
           if (done) scheduleOnRN(setGone, true);
         }),
       ),
     );
-  }, [ready, introDone, exit, overlay]);
+  }, [ready, introDone, gone, exit, overlay]);
 
   const overlayStyle = useAnimatedStyle(() => ({ opacity: overlay.value }));
-  const group = useAnimatedStyle(() => ({ transform: [{ scale: 1 + exit.value * 0.18 }] }));
-  const markStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(1, mark.value * 1.6),
-    transform: [{ scale: 0.25 + mark.value * 0.75 }, { rotate: `${(1 - mark.value) * -14}deg` }],
-  }));
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: (1 - ring.value) * 0.8,
-    transform: [{ scale: 0.6 + ring.value * 1.9 }],
-  }));
-  const wordStyle = useAnimatedStyle(() => ({
-    opacity: word.value,
-    transform: [{ translateY: (1 - word.value) * 14 }],
-  }));
+  const group = useAnimatedStyle(() => ({ transform: [{ scale: 1 + exit.value * 0.12 }] }));
 
   if (gone) return null;
   return (
@@ -98,16 +118,14 @@ function SplashOverlay({ ready }: { ready: boolean }) {
       pointerEvents={ready && introDone ? 'none' : 'auto'}
       style={[StyleSheet.absoluteFill, styles.splash, overlayStyle]}
     >
-      <Animated.View style={[styles.splashGroup, group]}>
-        <View style={styles.markWrap}>
-          <Animated.View style={[styles.ring, ringStyle]} />
-          <Animated.View style={markStyle}>
-            <Logo version="mark-white" height={86} />
-          </Animated.View>
-        </View>
-        <Animated.View style={wordStyle}>
-          <Logo version="wordmark-white" height={30} />
-        </Animated.View>
+      <Animated.View
+        accessibilityLabel="Kismo"
+        accessible
+        style={[{ width: SPLASH_W, height: WORD_H * SCALE }, group]}
+      >
+        {LETTERS.map((l, i) => (
+          <Letter key={l.key} src={l.src} x={l.x} w={l.w} index={i} reduce={reduce} />
+        ))}
       </Animated.View>
     </Animated.View>
   );
@@ -179,10 +197,8 @@ function Themed({ ready }: { ready: boolean }) {
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
-    SpaceGrotesk_400Regular,
-    SpaceGrotesk_500Medium,
-    SpaceGrotesk_600SemiBold,
-    SpaceGrotesk_700Bold,
+    'TommySoft-Regular': require('@assets/fonts/TommySoft-Regular.otf'),
+    'TommySoft-Bold': require('@assets/fonts/TommySoft-Bold.otf'),
   });
   const hydrated = useReady();
   useEffect(() => {
@@ -204,16 +220,6 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palettes.dark.bg },
-  splashGroup: { alignItems: 'center', gap: 22 },
-  markWrap: { width: 140, height: 140, alignItems: 'center', justifyContent: 'center' },
-  ring: {
-    position: 'absolute',
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    borderWidth: 6,
-    borderColor: fixed.lime,
-  },
   splash: {
     backgroundColor: fixed.black,
     alignItems: 'center',

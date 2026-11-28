@@ -3,7 +3,6 @@ import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';
-import { DemoBadge } from '@/components/DemoBadge';
 import { Screen, TopBar } from '@/components/Screen';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
@@ -66,7 +65,7 @@ export default function SaferPlayScreen() {
 
   return (
     <Screen>
-      <TopBar title="Advanced settings" right={<DemoBadge />} fallback="/profile" />
+      <TopBar title="Advanced settings" fallback="/profile" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >

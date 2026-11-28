@@ -2,10 +2,12 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { services } from '@/services';
+import { rates, type CurrencyCode } from '@config/currencies';
 
 export default function DemoSetup() {
-  const { to, name, speed, theme, seller } = useLocalSearchParams<{
+  const { to, name, speed, theme, seller, currency } = useLocalSearchParams<{
     to?: string;
+    currency?: string;
     name?: string;
     speed?: string;
     theme?: string;
@@ -18,6 +20,7 @@ export default function DemoSetup() {
     services.user
       .update({
         ...(theme === 'light' || theme === 'dark' ? { appearance: theme } : {}),
+        ...(currency && currency in rates ? { currency: currency as CurrencyCode } : {}),
         onboarded: true,
         ageConfirmed: true,
         interests: ['shoes', 'accessories', 'collectibles', 'music'],
@@ -28,6 +31,9 @@ export default function DemoSetup() {
           await services.user.applyAsSeller({
             fullName: `${name ?? 'Alex'} Morgan`,
             tiktok: '@alexsells',
+            instagram: '',
+            youtube: '',
+            sellAnything: false,
             categories: ['shoes', 'accessories'],
             about: 'Sneakers and watches.',
           });
@@ -35,7 +41,7 @@ export default function DemoSetup() {
         }
         setDone(true);
       });
-  }, [name, speed, theme, seller]);
+  }, [name, speed, theme, seller, currency]);
   if (!done) return null;
   return <Redirect href={(to && to.startsWith('/') ? to : '/home') as never} />;
 }

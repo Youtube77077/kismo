@@ -28,7 +28,7 @@ import { formatAgo } from '@/lib/time';
 import { useDraws, useWallet, type Transaction } from '@/services';
 import { ticketsOf } from '@/sim/engine';
 import { ME, type Draw } from '@/sim/types';
-import { makeStyles, radius, space, useTheme } from '@/theme';
+import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
 type Tab = 'active' | 'wins' | 'past' | 'payments';
 
@@ -104,7 +104,7 @@ export default function ActivityScreen() {
             <Txt
               variant="caption"
               color={tab === t.id ? c.inverse : c.text}
-              style={{ fontFamily: 'SpaceGrotesk_600SemiBold' }}
+              style={{ fontFamily: fonts.bold }}
             >
               {t.label}
               {t.count ? ` ${t.count}` : ''}

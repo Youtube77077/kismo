@@ -1,6 +1,8 @@
 import { toCents } from '@/lib/money';
 import type { ArtKey, Category, Creator } from '@/sim/types';
 
+import type { PhotoKey } from './photos';
+
 type CreatorSeed = Omit<Creator, 'joinedAt' | 'appliedAt' | 'status' | 'linked'> & {
   status?: Creator['status'];
   joinedDaysAgo: number;
@@ -414,7 +416,13 @@ export type ItemTemplate = {
   art: ArtKey;
   ticketPrice: number;
   totalTickets: number;
+  photo?: PhotoKey;
 };
+
+const withPhoto = (template: ItemTemplate, photo: PhotoKey): ItemTemplate => ({
+  ...template,
+  photo,
+});
 
 const t = (
   creatorId: string,
@@ -472,16 +480,19 @@ export const itemTemplates: ItemTemplate[] = [
     25,
     55,
   ),
-  t(
-    'marco',
-    'Retro high-top, red and white',
-    'Size 43, deadstock, original box',
-    'shoes',
-    'sneakers',
-    'sneaker-high',
-    1200,
-    5,
-    300,
+  withPhoto(
+    t(
+      'marco',
+      'Retro 5 red suede, size 43',
+      'Worn twice, original box, laces included',
+      'shoes',
+      'sneakers',
+      'sneaker-high',
+      1200,
+      5,
+      300,
+    ),
+    'sneaker-red-suede',
   ),
   t(
     'marco',
@@ -505,16 +516,19 @@ export const itemTemplates: ItemTemplate[] = [
     4,
     180,
   ),
-  t(
-    'aiko',
-    'Rookie card, graded 10',
-    'Gem mint slab, cert shown on stream',
-    'collectibles',
-    'sports-cards',
-    'slab',
-    3200,
-    25,
-    160,
+  withPhoto(
+    t(
+      'aiko',
+      'Young Kings red geometric 3/5, graded 8',
+      'Numbered 3/5, slab in perfect shape',
+      'collectibles',
+      'sports-cards',
+      'slab',
+      3200,
+      25,
+      160,
+    ),
+    'card-graded-red',
   ),
   t(
     'aiko',
@@ -604,16 +618,19 @@ export const itemTemplates: ItemTemplate[] = [
     2,
     160,
   ),
-  t(
-    'theo',
-    '1962 gold dress watch',
-    'Hand-wound, restored, new leather strap',
-    'luxury',
-    'luxury-watches',
-    'watch-dress',
-    1650,
-    25,
-    80,
+  withPhoto(
+    t(
+      'theo',
+      'Two-tone Datejust, jubilee dial',
+      'Steel and gold, 36mm, box included',
+      'luxury',
+      'luxury-watches',
+      'watch-dress',
+      1650,
+      25,
+      80,
+    ),
+    'watch-two-tone',
   ),
   t(
     'theo',
@@ -659,16 +676,19 @@ export const itemTemplates: ItemTemplate[] = [
     2,
     120,
   ),
-  t(
-    'niko',
-    'Black court low, size 44',
-    'New, spare laces',
-    'shoes',
-    'sneakers',
-    'sneaker-low',
-    310,
-    2,
-    160,
+  withPhoto(
+    t(
+      'niko',
+      'Retro 5 black and pink, size 44',
+      'Deadstock, tags on, box included',
+      'shoes',
+      'sneakers',
+      'sneaker-low',
+      310,
+      2,
+      160,
+    ),
+    'sneaker-black-pink',
   ),
   t(
     'emma',

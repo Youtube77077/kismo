@@ -21,8 +21,8 @@ import { makeStyles, radius, space, useTheme } from '@/theme';
 
 const nameError = (v: string) =>
   checkFullName(v) ? null : 'Invalid. Add your first and last name.';
-const tiktokError = (v: string) =>
-  checkTiktok(v) ? null : 'Invalid. Use your TikTok handle, like @yourname.';
+const handleError = (v: string) =>
+  !v.trim() || checkTiktok(v) ? null : 'Invalid. Use a handle, like @yourname.';
 
 export default function BecomeSeller() {
   const insets = useSafeAreaInsets();
@@ -33,6 +33,9 @@ export default function BecomeSeller() {
   const status = creators[ME]?.status;
   const [fullName, setFullName] = useState(user.name);
   const [tiktok, setTiktok] = useState('');
+  const [instagram, setInstagram] = useState('');
+  const [youtube, setYoutube] = useState('');
+  const [anything, setAnything] = useState(false);
   const [cats, setCats] = useState<CategoryId[]>(user.interests.slice(0, 2));
   const [about, setAbout] = useState('');
   const [agree, setAgree] = useState(false);
@@ -42,12 +45,22 @@ export default function BecomeSeller() {
 
   const submit = async () => {
     setShowErrors(true);
-    if (nameError(fullName) || tiktokError(tiktok)) return haptics.error();
-    if (cats.length === 0) return setHint('Pick at least one thing you’ll sell.');
+    if (nameError(fullName) || [tiktok, instagram, youtube].some((h) => handleError(h)))
+      return haptics.error();
+    if (!anything && cats.length === 0)
+      return setHint('Pick what you’ll sell, or choose “Anything”.');
     if (!agree) return setHint('Please tick the box to agree to the seller rules.');
     setHint(null);
     setBusy(true);
-    await services.user.applyAsSeller({ fullName, tiktok, categories: cats, about });
+    await services.user.applyAsSeller({
+      fullName,
+      tiktok: tiktok.trim(),
+      instagram: instagram.trim(),
+      youtube: youtube.trim(),
+      sellAnything: anything,
+      categories: anything ? categories.map((x) => x.id) : cats,
+      about,
+    });
     setBusy(false);
     haptics.success();
   };
@@ -74,7 +87,7 @@ export default function BecomeSeller() {
           <Txt tone="muted" align="center">
             {approved
               ? 'Go live with a few items, or list one. We can’t wait to see what you sell.'
-              : `We’re checking @${user.seller.tiktok.replace(/^@/, '')}. It usually takes a moment in the demo.`}
+              : 'We’re checking your details. This usually only takes a moment.'}
           </Txt>
           {approved ? (
             <Button
@@ -100,10 +113,7 @@ export default function BecomeSeller() {
         <ScrollView contentContainerStyle={s.content} keyboardShouldPersistTaps="handled">
           <Animated.View entering={FadeInDown.duration(260)} style={{ gap: 6 }}>
             <Txt variant="title">Sell on Kismo</Txt>
-            <Txt tone="muted">
-              A quick form and you’re on your way. We use your TikTok to check you’re a real
-              creator.
-            </Txt>
+            <Txt tone="muted">A quick form and you’re on your way. You can sell anything.</Txt>
           </Animated.View>
           <TextField
             label="Full name"
@@ -115,29 +125,66 @@ export default function BecomeSeller() {
             placeholder="Alex Morgan"
             testID="seller-name"
           />
-          <TextField
-            label="TikTok account"
-            value={tiktok}
-            onChangeText={setTiktok}
-            validate={tiktokError}
-            showErrors={showErrors}
-            placeholder="@yourname"
-            testID="seller-tiktok"
-          />
+          <View style={{ gap: space(1) }}>
+            <Txt variant="label" tone="muted">
+              YOUR SOCIALS (OPTIONAL)
+            </Txt>
+            <Txt variant="caption" tone="muted">
+              Not needed, but it helps buyers trust you.
+            </Txt>
+            <TextField
+              label="TikTok"
+              value={tiktok}
+              onChangeText={setTiktok}
+              validate={handleError}
+              showErrors={showErrors}
+              placeholder="@yourname"
+              autoCapitalize="none"
+              testID="seller-tiktok"
+            />
+            <TextField
+              label="Instagram"
+              value={instagram}
+              onChangeText={setInstagram}
+              validate={handleError}
+              showErrors={showErrors}
+              placeholder="@yourname"
+              autoCapitalize="none"
+              testID="seller-instagram"
+            />
+            <TextField
+              label="YouTube"
+              value={youtube}
+              onChangeText={setYoutube}
+              validate={handleError}
+              showErrors={showErrors}
+              placeholder="@yourchannel"
+              autoCapitalize="none"
+              testID="seller-youtube"
+            />
+          </View>
           <View style={{ gap: 6 }}>
             <Txt variant="label" tone="muted">
               WHAT WILL YOU SELL?
             </Txt>
             <View style={s.wrap}>
+              <Chip
+                small
+                label="Anything"
+                selected={anything}
+                onPress={() => setAnything((v) => !v)}
+                testID="sell-anything"
+              />
               {categories.map((x) => (
                 <Chip
                   key={x.id}
                   small
                   label={x.label}
-                  selected={cats.includes(x.id)}
-                  onPress={() =>
-                    setCats((p) => (p.includes(x.id) ? p.filter((y) => y !== x.id) : [...p, x.id]))
-                  }
+                  selected={!anything && cats.includes(x.id)}
+                  onPress={() => {
+                    setAnything(false);
+                    setCats((p) => (p.includes(x.id) ? p.filter((y) => y !== x.id) : [...p, x.id]));
+                  }}
                 />
               ))}
             </View>

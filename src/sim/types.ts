@@ -1,3 +1,5 @@
+import type { PhotoKey } from '@/data/photos';
+
 import type { Entry } from '@/lib/ledger';
 import type { Cents } from '@/lib/money';
 
@@ -33,7 +35,8 @@ export type ArtKey =
   | 'chair'
   | 'jersey';
 
-export type ImageRef = { kind: 'art'; art: ArtKey } | { kind: 'uri'; uri: string };
+export type ImageRef =
+  { kind: 'art'; art: ArtKey } | { kind: 'photo'; photo: PhotoKey } | { kind: 'uri'; uri: string };
 
 export type CreatorStatus = 'approved' | 'pending' | 'rejected';
 

@@ -10,6 +10,7 @@ import { Button } from '@/components/Button';
 import { ListingRow } from '@/components/Cards';
 import { ItemImage } from '@/components/ItemImage';
 import { Screen, TopBar } from '@/components/Screen';
+import { Tap } from '@/components/Tap';
 import { EmptyState, ErrorState } from '@/components/StateViews';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
@@ -21,7 +22,7 @@ import { formatAgo } from '@/lib/time';
 import { services, useDraws, useUser } from '@/services';
 import { DAY, MINUTE } from '@/sim/engine';
 import { ME } from '@/sim/types';
-import { makeStyles, radius, space, useTheme } from '@/theme';
+import { fixed, makeStyles, radius, space, useTheme } from '@/theme';
 
 function Stat({ value, label }: { value: string; label: string }) {
   const styles = useStyles();
@@ -41,16 +42,24 @@ export default function CreatorProfile() {
   const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { creators, draws, now } = useDraws();
+  const { creators, draws, shows, now } = useDraws();
   const user = useUser();
   const creator = id ? creators[id] : undefined;
   const isMe = id === ME;
   const following = !!id && user.follows.includes(`creator:${id}`);
 
-  const { active, finished } = useMemo(() => {
+  const liveShow = Object.values(shows).find((x) => x.creatorId === id && x.status === 'live');
+  const nextShow = Object.values(shows)
+    .filter((x) => x.creatorId === id && x.status === 'scheduled')
+    .sort((a, b) => a.startsAt - b.startsAt)[0];
+  const listings = useMemo(
+    () =>
+      Object.values(draws).filter((d) => d.creatorId === id && !d.showId && d.status === 'live'),
+    [draws, id],
+  );
+  const { finished } = useMemo(() => {
     const mine = Object.values(draws).filter((d) => d.creatorId === id);
     return {
-      active: mine.filter((d) => ['live', 'closing', 'drawing', 'scheduled'].includes(d.status)),
       finished: mine
         .filter((d) => d.status === 'complete' || d.status === 'refunded')
         .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0)),
@@ -101,7 +110,23 @@ export default function CreatorProfile() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >
         <Animated.View entering={FadeInDown.duration(260)} style={styles.head}>
-          <Avatar name={name} size={88} ring />
+          {liveShow ? (
+            <Tap
+              accessibilityLabel={`${name} is live. Watch now`}
+              onPress={() => router.push(`/live/${liveShow.id}`)}
+              style={styles.liveTap}
+              testID="creator-live"
+            >
+              <Avatar name={name} size={96} live photo={isMe ? user.photo : undefined} />
+              <View style={styles.livePill}>
+                <Txt variant="label" color={fixed.white}>
+                  LIVE
+                </Txt>
+              </View>
+            </Tap>
+          ) : (
+            <Avatar name={name} size={88} ring photo={isMe ? user.photo : undefined} />
+          )}
           <View style={styles.nameRow}>
             <Txt variant="title" numberOfLines={1} style={{ flexShrink: 1 }}>
               {name}
@@ -181,22 +206,23 @@ export default function CreatorProfile() {
           />
         )}
 
-        {active.length > 0 ? (
+        {liveShow ? (
+          <Txt variant="caption" tone="muted" align="center">
+            Live now. Tap the picture to watch.
+          </Txt>
+        ) : nextShow ? (
+          <Txt variant="caption" tone="muted" align="center">
+            {nextShow.startsAt - now < 60_000
+              ? 'Going live in a moment'
+              : `Going live in ${formatAgo(nextShow.startsAt - now).replace(' ago', '')}`}
+          </Txt>
+        ) : null}
+
+        {listings.length > 0 ? (
           <View style={styles.section}>
-            <Txt variant="heading">Live and upcoming</Txt>
-            {active.map((d) => (
-              <ListingRow
-                key={d.id}
-                draw={d}
-                creator={creator}
-                right={
-                  d.status === 'live' ? (
-                    <Txt variant="label" tone="pink">
-                      LIVE
-                    </Txt>
-                  ) : null
-                }
-              />
+            <Txt variant="heading">For sale now</Txt>
+            {listings.map((d) => (
+              <ListingRow key={d.id} draw={d} creator={creator} />
             ))}
           </View>
         ) : null}
@@ -283,4 +309,14 @@ const useStyles = makeStyles((c) => ({
     padding: space(1.25),
   },
   pastThumb: { width: 56, height: 56, borderRadius: radius.sm },
+  liveTap: { alignItems: 'center', paddingTop: 8 },
+  livePill: {
+    marginTop: -12,
+    backgroundColor: fixed.pink,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderWidth: 2,
+    borderColor: c.bg,
+  },
 }));

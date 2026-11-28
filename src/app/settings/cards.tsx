@@ -144,7 +144,7 @@ export default function CardsScreen() {
           testID="add-card"
         />
         <Txt variant="caption" tone="muted" align="center">
-          Demo only. Card numbers are checked but never stored, only the last 4 digits.
+          Card numbers are checked but never stored, only the last 4 digits.
         </Txt>
       </ScrollView>
 

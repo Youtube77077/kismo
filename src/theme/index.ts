@@ -10,10 +10,10 @@ export const fixed = {
 } as const;
 
 export const fonts = {
-  regular: 'SpaceGrotesk_400Regular',
-  medium: 'SpaceGrotesk_500Medium',
-  semibold: 'SpaceGrotesk_600SemiBold',
-  bold: 'SpaceGrotesk_700Bold',
+  regular: 'TommySoft-Regular',
+  medium: 'TommySoft-Regular',
+  semibold: 'TommySoft-Bold',
+  bold: 'TommySoft-Bold',
   mono: Platform.select({
     ios: 'Menlo',
     android: 'monospace',
@@ -26,14 +26,14 @@ export const space = (n: number) => n * 8;
 export const radius = { sm: 12, md: 16, lg: 20, pill: 999 } as const;
 
 export const type = {
-  display: { fontFamily: fonts.bold, fontSize: 40, lineHeight: 42, letterSpacing: -1.2 },
-  title: { fontFamily: fonts.bold, fontSize: 28, lineHeight: 32, letterSpacing: -0.6 },
-  heading: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 24, letterSpacing: -0.3 },
-  subheading: { fontFamily: fonts.semibold, fontSize: 16, lineHeight: 20, letterSpacing: -0.1 },
-  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 21 },
-  bodyStrong: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 21 },
-  caption: { fontFamily: fonts.medium, fontSize: 13, lineHeight: 17 },
-  label: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8 },
+  display: { fontFamily: fonts.bold, fontSize: 38, lineHeight: 44, letterSpacing: -0.4 },
+  title: { fontFamily: fonts.bold, fontSize: 27, lineHeight: 33, letterSpacing: -0.2 },
+  heading: { fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, letterSpacing: 0 },
+  subheading: { fontFamily: fonts.bold, fontSize: 16, lineHeight: 21, letterSpacing: 0 },
+  body: { fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
+  bodyStrong: { fontFamily: fonts.bold, fontSize: 15, lineHeight: 22 },
+  caption: { fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
+  label: { fontFamily: fonts.bold, fontSize: 11, lineHeight: 14, letterSpacing: 0.6 },
   number: {
     fontFamily: fonts.bold,
     fontSize: 15,

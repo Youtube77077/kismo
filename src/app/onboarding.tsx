@@ -242,7 +242,7 @@ export default function Onboarding() {
                 </Tap>
               </Animated.View>
               <Txt variant="caption" tone="muted">
-                Demo only. The real app will check your ID before your first ticket.
+                We may ask for ID before you buy or cash out.
               </Txt>
             </>
           ) : step === 'place' ? (

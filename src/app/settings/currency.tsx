@@ -8,7 +8,7 @@ import { Screen, TopBar } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
-import { formatIn } from '@/lib/money';
+import { formatMajor } from '@/lib/money';
 import { services, useUser } from '@/services';
 import { makeStyles, radius, space, useTheme } from '@/theme';
 import {
@@ -45,8 +45,10 @@ export default function CurrencyScreen() {
         <Txt variant="label" tone="muted" style={{ marginTop: space(1.5) }}>
           SHOW PRICES IN
         </Txt>
-        {codes.map((code) => {
+        {[user.currency, ...codes.filter((x) => x !== user.currency)].map((code) => {
           const on = user.currency === code;
+          const unit = code === 'JPY' ? 1000 : rates[code] > 3 ? 100 : 10;
+          const mine = Math.round(((unit * rates[user.currency]) / rates[code]) * 100) / 100;
           return (
             <Tap
               key={code}
@@ -56,7 +58,7 @@ export default function CurrencyScreen() {
               onPress={() => {
                 services.user.update({ currency: code });
                 toast(`Prices now in ${currencyNames[code]}`, {
-                  body: `A €10 ticket shows as ${formatIn(1000, code)}.`,
+                  body: 'Everything in the app now shows in this currency.',
                 });
               }}
               style={[s.row, on && s.rowOn]}
@@ -67,7 +69,9 @@ export default function CurrencyScreen() {
                   {currencyNames[code]} · {code}
                 </Txt>
                 <Txt variant="caption" tone="muted">
-                  €10 ≈ {formatIn(1000, code)}
+                  {on
+                    ? 'Your currency'
+                    : `${formatMajor(mine, user.currency)} = ${formatMajor(unit, code)}`}
                 </Txt>
               </View>
               {on ? <Check size={18} color={c.text} /> : null}
@@ -76,7 +80,7 @@ export default function CurrencyScreen() {
         })}
         <Txt variant="caption" tone="muted" align="center" style={{ marginTop: space(1) }}>
           Sellers set prices in their own currency. We convert them for you at the latest rates (
-          {ratesAsOf}, demo).
+          {ratesAsOf}).
         </Txt>
       </ScrollView>
       <CountryPicker

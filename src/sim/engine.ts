@@ -76,6 +76,12 @@ export function ticketsOf(draw: Draw, buyer: string): number {
   return n;
 }
 
+export function ticketRanges(draw: Draw, buyer: string): string[] {
+  return draw.holders
+    .filter((h) => h.buyer === buyer)
+    .map((h) => (h.count === 1 ? `#${h.first}` : `#${h.first}–${h.first + h.count - 1}`));
+}
+
 export function capFor(draw: Pick<Draw, 'ticketPrice' | 'totalTickets'>): number {
   return maxTicketsPerPerson(draw.ticketPrice, draw.totalTickets);
 }
@@ -292,7 +298,7 @@ function itemFromTemplate(t: ItemTemplate): NewItem {
     category: t.category,
     sub: t.sub,
     value: t.value,
-    images: [{ kind: 'art', art: t.art }],
+    images: [t.photo ? { kind: 'photo', photo: t.photo } : { kind: 'art', art: t.art }],
     ticketPrice: t.ticketPrice,
     totalTickets: t.totalTickets,
   };
