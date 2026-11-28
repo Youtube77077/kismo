@@ -1001,6 +1001,8 @@ export function validateDraw(
   if (!input.images || input.images.length === 0)
     return { field: 'images', message: 'Add at least one photo.' };
   if (!input.category) return { field: 'category', message: 'Pick a category.' };
+  if (!input.sub || input.sub === input.category)
+    return { field: 'category', message: 'Pick what kind of item it is, too.' };
   if (!input.value || input.value < 100)
     return { field: 'value', message: 'Add what the item is worth.' };
   if (!input.ticketPrice || input.ticketPrice < 100)
@@ -1030,7 +1032,7 @@ function draftDraw(
   const draw = buildDraw(
     {
       ...input,
-      sub: input.sub || input.category,
+      sub: input.sub,
       timer: input.timer ?? null,
       creatorId: ME,
       showId,

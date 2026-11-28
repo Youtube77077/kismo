@@ -41,6 +41,22 @@ export type Category = {
 
 export const categories: Category[] = [
   {
+    id: 'collectibles',
+    label: 'Collectibles',
+    hint: 'Cards, comics, coins',
+    icon: Layers,
+    art: 'slab',
+    subs: [
+      { id: 'sports-cards', label: 'Sports cards' },
+      { id: 'tcg', label: 'Trading card games' },
+      { id: 'sealed', label: 'Sealed boxes' },
+      { id: 'comics', label: 'Comics' },
+      { id: 'coins', label: 'Coins & stamps' },
+      { id: 'memorabilia', label: 'Signed memorabilia' },
+      { id: 'antiques', label: 'Antiques' },
+    ],
+  },
+  {
     id: 'clothing',
     label: 'Clothing',
     hint: 'Streetwear, vintage, designer',
@@ -80,20 +96,6 @@ export const categories: Category[] = [
       { id: 'jewellery', label: 'Jewellery' },
       { id: 'sunglasses', label: 'Sunglasses' },
       { id: 'hats', label: 'Hats' },
-    ],
-  },
-  {
-    id: 'collectibles',
-    label: 'Collectibles',
-    hint: 'Cards, comics, coins',
-    icon: Layers,
-    art: 'slab',
-    subs: [
-      { id: 'sports-cards', label: 'Sports cards' },
-      { id: 'tcg', label: 'Trading card games' },
-      { id: 'sealed', label: 'Sealed boxes' },
-      { id: 'comics', label: 'Comics' },
-      { id: 'coins', label: 'Coins & stamps' },
     ],
   },
   {

@@ -158,7 +158,7 @@ function CreateForm() {
     title: title.trim(),
     detail: '',
     category: category ?? 'clothing',
-    sub: sub ?? category ?? 'clothing',
+    sub: sub ?? '',
     value: valueCents,
     images,
     ticketPrice: priceCents,
@@ -170,7 +170,11 @@ function CreateForm() {
   };
 
   const check = (): boolean => {
-    const problem = validateDraw({ ...input, category: category ?? undefined });
+    const problem = validateDraw({
+      ...input,
+      category: category ?? undefined,
+      sub: sub ?? undefined,
+    });
     if (problem) {
       haptics.error();
       setErrors({ [problem.field]: problem.message });

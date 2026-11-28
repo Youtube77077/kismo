@@ -219,6 +219,8 @@ describe('simulator', () => {
 
   it('explains what is missing in the create form', () => {
     expect(validateDraw({})?.field).toBe('title');
+    expect(validateDraw({ ...item(), category: undefined })?.message).toMatch(/category/);
+    expect(validateDraw({ ...item(), sub: '' })?.message).toMatch(/what kind/);
     expect(validateDraw({ ...item(), totalTickets: 5 })?.message).toMatch(/at least 10/);
   });
 
