@@ -1,0 +1,65 @@
+# dependencies
+node_modules/
+
+# expo / build output
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+build/
+*.ipa
+*.app
+*.xcarchive
+*.dSYM.zip
+/ios
+/android
+.kotlin/
+
+# secrets and signing (never commit)
+.env
+.env.*
+!.env.example
+*.p12
+*.p8
+*.pem
+*.key
+*.cer
+*.certSigningRequest
+*.mobileprovision
+*.provisionprofile
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+credentials.json
+credentials/
+secrets/
+
+# private material
+*.md.local
+notes/
+private/
+pitch/
+*_PROMPT.md
+*PROMPT*.md
+*.pdf
+*.key.json
+
+# screenshots and recordings
+screenshots/
+*.mp4
+*.mov
+*.webm
+
+# tooling
+.metro-health-check*
+*.tsbuildinfo
+coverage/
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+.idea/
+.vscode/
+.claude/
+settings.local.json

@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Kismo",
+    "slug": "kismo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/brand/icon.png",
+    "scheme": "kismo",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0B0B",
+    "ios": {
+      "bundleIdentifier": "app.kismo.demo",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "Pick photos of the item you want to show."
+      }
+    },
+    "android": {
+      "package": "app.kismo.demo",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0B0B",
+        "foregroundImage": "./assets/brand/adaptive-foreground.png"
+      }
+    },
+    "web": {
+      "output": "single",
+      "bundler": "metro",
+      "favicon": "./assets/brand/favicon.png",
+      "name": "Kismo",
+      "themeColor": "#0B0B0B",
+      "backgroundColor": "#0B0B0B"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0B0B0B",
+          "image": "./assets/brand/wordmark-white.png",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pick photos of the item you want to show.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
