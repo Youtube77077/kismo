@@ -119,11 +119,11 @@ function seedHistory(now: number, rng: Rng): { ledger: Entry[]; dayStats: DaySta
   const dayFraction = Math.max(0.05, (now - today) / DAY);
   for (let d = 29; d >= 0; d--) {
     const dayStart = today - d * DAY;
-    const growth = Math.pow(1.042, 29 - d);
+    const growth = Math.pow(1.026, 29 - d);
     const weekday = new Date(dayStart).getDay();
     const weekend = weekday === 0 || weekday === 6 ? 1.22 : 1;
     const noise = 0.9 + rng.next() * 0.2;
-    let draws = Math.round(38 * growth * weekend * noise);
+    let draws = Math.round(52 * growth * weekend * noise);
     if (d === 0) draws = Math.max(1, Math.round(draws * dayFraction));
     const avgRaised = 1150 + rng.int(0, 450);
     const raised = draws * avgRaised * 100;

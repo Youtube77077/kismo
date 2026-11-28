@@ -212,6 +212,42 @@ const flows = {
     await shot(page, '46-wallet-added');
     await ctx.close();
   },
+  async admin(browser) {
+    const { ctx, page } = await newPage(browser);
+    await page.goto(`${base}/demo?to=${encodeURIComponent('/admin')}&speed=5`);
+    await wait(3000);
+    await shot(page, '50-admin-dashboard');
+    await scrollBy(page, 640);
+    await wait(700);
+    await shot(page, '51-admin-chart');
+    await scrollBy(page, 700);
+    await wait(700);
+    await shot(page, '52-admin-approvals');
+    await page.getByText('Approve', { exact: true }).first().click();
+    await wait(1200);
+    await shot(page, '53-admin-approved');
+    await ctx.close();
+  },
+  async verify(browser) {
+    const { ctx, page } = await newPage(browser);
+    await page.goto(`${base}/demo?to=${encodeURIComponent('/tickets')}`);
+    await wait(2500);
+    await page.getByTestId('tickets-wins').click();
+    await wait(600);
+    await page.getByLabel(/Open$/).first().click();
+    await wait(1200);
+    await page.getByLabel('Verify this draw').last().click();
+    await wait(1500);
+    await shot(page, '60-verify-proof');
+    await page.getByTestId('run-verify').click();
+    await wait(1600);
+    await scrollBy(page, 2000);
+    await wait(700);
+    await shot(page, '61-verify-result');
+    await ctx.close();
+    await flows.route(browser, '/more', '62-more');
+    await flows.route(browser, '/safer-play', '63-safer-play');
+  },
   async route(browser, path, name, { delay = 2000, actions } = {}) {
     const { ctx, page } = await newPage(browser);
     await page.goto(`${base}/demo?to=${encodeURIComponent(path)}`);
@@ -228,6 +264,8 @@ try {
   if (only.includes('room')) await flows.room(browser);
   if (only.includes('seller')) await flows.seller(browser);
   if (only.includes('money')) await flows.money(browser);
+  if (only.includes('admin')) await flows.admin(browser);
+  if (only.includes('verify')) await flows.verify(browser);
   const routes = (process.env.ROUTES ?? '').split(',').filter(Boolean);
   for (const r of routes) {
     const [path, name] = r.split('=');
