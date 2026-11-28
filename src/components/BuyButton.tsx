@@ -76,7 +76,10 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
     if (busy) return;
     const sp = user.saferPlay;
     const quote = services.wallet.quote(draw.ticketPrice, quantity);
-    if (sp.selfExcluded || (sp.coolOffUntil != null && sp.coolOffUntil > services.draws.getSnapshot().now)) {
+    if (
+      sp.selfExcluded ||
+      (sp.coolOffUntil != null && sp.coolOffUntil > services.draws.getSnapshot().now)
+    ) {
       return fail(
         sp.selfExcluded ? 'You’ve paused ticket buying.' : 'You’re taking a break.',
         'You can change this in Safer play in your profile.',

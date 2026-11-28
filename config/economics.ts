@@ -1,7 +1,7 @@
 export const economics = {
-  currency: 'EUR',
+  baseCurrency: 'EUR',
   sellerRate: 0.04,
-  buyerRate: 0.005,
+  buyerFee: { low: 50, high: 75, stepAt: 1500, stepCurrency: 'USD' },
   maxShare: 0.1,
   maxSpend: 25_000,
   volumeTiers: [

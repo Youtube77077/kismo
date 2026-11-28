@@ -17,6 +17,7 @@ export type Entry = {
 export const Accounts = {
   me: 'user:me',
   mint: 'demo:mint',
+  bank: 'bank:payouts',
   crowd: 'crowd:buyers',
   sellerFees: 'platform:seller',
   buyerFees: 'platform:buyer',

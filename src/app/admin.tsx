@@ -234,7 +234,8 @@ function Split({ sellerFees, buyerFees }: { sellerFees: number; buyerFees: numbe
           <View style={[styles.swatch, { backgroundColor: c.text }]} />
           <View>
             <Txt variant="caption" color={c.muted}>
-              Buyer fees · {Math.round(economics.buyerRate * 1000) / 10}%
+              Buyer fees · {formatMoney(economics.buyerFee.low, { forceDecimals: true })}–
+              {formatMoney(economics.buyerFee.high, { forceDecimals: true })} per ticket
             </Txt>
             <Txt variant="bodyStrong">
               {formatMoney(buyerFees)} · {Math.round((1 - a) * 100)}%

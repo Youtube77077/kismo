@@ -1,3 +1,4 @@
+import { rates } from '@config/currencies';
 import { economics } from '@config/economics';
 
 import type { Cents } from './money';
@@ -33,17 +34,30 @@ export type OrderQuote = {
   total: Cents;
 };
 
+type FeeRule = {
+  readonly low: number;
+  readonly high: number;
+  readonly stepAt: number;
+  readonly stepCurrency: string;
+};
+
+export function feePerTicket(ticketPrice: Cents, rule: FeeRule = economics.buyerFee): Cents {
+  const stepRate = rates[rule.stepCurrency as keyof typeof rates] ?? 1;
+  const priceInStep = Math.round(ticketPrice * stepRate);
+  return priceInStep <= rule.stepAt ? rule.low : rule.high;
+}
+
 export function quoteOrder(
   ticketPrice: Cents,
   quantity: number,
-  rates: { buyerRate: number; volumeTiers: readonly Tier[] } = economics,
+  tiers: readonly Tier[] = economics.volumeTiers,
 ): OrderQuote {
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error('quantity must be at least 1');
   const listTotal = ticketPrice * quantity;
-  const discountRate = volumeRate(quantity, rates.volumeTiers);
+  const discountRate = volumeRate(quantity, tiers);
   const discount = applyRate(listTotal, discountRate);
   const subtotal = listTotal - discount;
-  const fees = applyRate(subtotal, rates.buyerRate);
+  const fees = feePerTicket(ticketPrice) * quantity;
   return {
     quantity,
     ticketPrice,
@@ -87,11 +101,11 @@ export type DrawProjection = {
 export function projectDraw(
   ticketPrice: Cents,
   tickets: number,
-  rates: { sellerRate: number; buyerRate: number } = economics,
+  sellerRate: number = economics.sellerRate,
 ): DrawProjection {
   const raised = ticketPrice * tickets;
-  const { sellerFee, payout } = settleSeller(raised, rates.sellerRate);
-  const buyerFees = applyRate(raised, rates.buyerRate);
+  const { sellerFee, payout } = settleSeller(raised, sellerRate);
+  const buyerFees = feePerTicket(ticketPrice) * tickets;
   return {
     raised,
     sellerFee,

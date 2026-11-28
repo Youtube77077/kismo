@@ -1,5 +1,5 @@
 import { hashSeed, verifyDraw } from '@/lib/fair';
-import { maxTicketsPerPerson } from '@/lib/fees';
+import { feePerTicket, maxTicketsPerPerson } from '@/lib/fees';
 import { Accounts, balanceOf, balancesByPrefix, trialBalance } from '@/lib/ledger';
 import { createRng } from '@/lib/rng';
 import {
@@ -133,7 +133,7 @@ describe('simulator', () => {
     w = buyTickets(w, live.id, 5, 'You').world;
     const list = live.ticketPrice * 5;
     const discount = Math.floor((list * 200 + 5000) / 10000);
-    const fee = Math.floor(((list - discount) * 50 + 5000) / 10000);
+    const fee = feePerTicket(live.ticketPrice) * 5;
     expect(balanceOf(w.ledger, Accounts.me)).toBe(before - (list - discount) - fee);
     const poor = { ...w, ledger: w.ledger.filter((e) => e.kind !== 'topup') };
     expect(() => buyTickets(poor, live.id, 1, 'You')).toThrow(/Not enough balance/);
