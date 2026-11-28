@@ -65,6 +65,8 @@ jobs:
     env:
       SCHEME: Kismo
       BUNDLE_ID: app.kismo.demo
+      APP_VERSION: 0.1.${{ github.run_number }}
+      APP_BUILD: ${{ github.run_number }}
       HAS_SIGNING: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 != '' && secrets.IOS_PROVISIONING_PROFILE_BASE64 != '' && secrets.IOS_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -89,7 +91,7 @@ jobs:
           path: |
             ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json') }}
+          key: pods-${{ runner.os }}-${{ hashFiles('package-lock.json', 'app.json', 'app.config.js') }}
           restore-keys: pods-${{ runner.os }}-
 
       - name: Install pods
@@ -187,6 +189,25 @@ jobs:
           mkdir -p build/Payload
           cp -R build/Kismo.xcarchive/Products/Applications/*.app build/Payload/
           (cd build && zip -qry ../Kismo-unsigned.ipa Payload)
+
+      - name: Release details
+        run: |
+          IPA=$(ls Kismo-unsigned.ipa Kismo-signed.ipa 2>/dev/null | head -n 1)
+          PLIST=$(find build/Kismo.xcarchive/Products/Applications -maxdepth 2 -name Info.plist | head -n 1)
+          MIN_OS=$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' "$PLIST")
+          mkdir -p release
+          cp "$IPA" release/Kismo.ipa
+          cp assets/brand/icon.png release/icon.png
+          cat > release/meta.json <<JSON
+          {"repo":"$GITHUB_REPOSITORY","tag":"build-$APP_BUILD","version":"$APP_VERSION","build":$APP_BUILD,"minOS":"$MIN_OS"}
+          JSON
+          cat release/meta.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
 
       - name: Clean up keychain
         if: always() && env.HAS_SIGNING == 'true'
