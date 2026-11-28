@@ -38,6 +38,18 @@ export function SimulatorDriver() {
           if (!draw) continue;
           const focused = useApp.getState().world.focusedId === (draw.showId ?? draw.id);
           const mineAsBuyer = draw.holders.some((h) => h.buyer === ME);
+          if (e.type === 'live' && draw.showId) {
+            const follows = useApp.getState().user.follows;
+            if (follows.includes(`creator:${draw.creatorId}`)) {
+              const show = snap.shows[draw.showId];
+              const creator = snap.creators[draw.creatorId];
+              haptics.light();
+              toast(`${creator?.name.split(' ')[0] ?? 'Someone you follow'} is live now`, {
+                body: show?.title ?? draw.item.title,
+              });
+            }
+            continue;
+          }
           if (e.type === 'winner' && e.winner === ME && !focused) {
             haptics.success();
             toast('You won!', { body: `Ticket #${e.ticket} · ${draw.item.title}` });

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, Search, SearchX, X } from 'lucide-react-native';
+import { ChevronRight, Flame, Search, SearchX, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -149,14 +149,27 @@ export default function HomeScreen() {
           <Logo version="wordmark" height={22} />
           <DemoBadge />
         </Tap>
-        <Tap
-          accessibilityLabel="Your balance. Open profile"
-          onPress={() => router.navigate('/profile')}
-          style={s.balance}
-          haptic="tap"
-        >
-          <Money cents={balance} variant="bodyStrong" />
-        </Tap>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space(1) }}>
+          {user.streak.days > 0 ? (
+            <Tap
+              accessibilityLabel={`${user.streak.days} day watch streak`}
+              onPress={() => router.navigate('/profile')}
+              style={s.streak}
+              haptic="tap"
+            >
+              <Flame size={16} color={c.pinkText} fill={c.pinkText} />
+              <Txt variant="bodyStrong">{user.streak.days}</Txt>
+            </Tap>
+          ) : null}
+          <Tap
+            accessibilityLabel="Your balance. Open profile"
+            onPress={() => router.navigate('/profile')}
+            style={s.balance}
+            haptic="tap"
+          >
+            <Money cents={balance} variant="bodyStrong" />
+          </Tap>
+        </View>
       </View>
 
       <ScrollView
@@ -308,6 +321,15 @@ const useStyles = makeStyles((c) => ({
     height: 52,
   },
   logo: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingVertical: space(1) },
+  streak: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 38,
+    paddingHorizontal: space(1.25),
+    borderRadius: radius.pill,
+    backgroundColor: c.surface,
+  },
   balance: {
     height: 38,
     paddingHorizontal: space(1.5),

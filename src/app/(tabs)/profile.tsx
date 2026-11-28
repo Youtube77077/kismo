@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import {
   BadgeCheck,
   BarChart3,
+  Flame,
   CreditCard,
   Globe,
   ChevronRight,
@@ -33,6 +34,7 @@ import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categoryLabel } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
+import { badgesFor } from '@/lib/badges';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws, useUser, useWallet } from '@/services';
 import type { Appearance } from '@/theme/provider';
@@ -94,6 +96,9 @@ export default function ProfileScreen() {
   const { balance } = useWallet();
   const { creators } = useDraws();
   const sellerStatus = creators.me?.status;
+  const { draws } = useDraws();
+  const wins = Object.values(draws).filter((d) => d.winner === 'me').length;
+  const badges = badgesFor(user, wins, sellerStatus === 'approved');
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user.name);
   const [sheet, setSheet] = useState(false);
@@ -207,6 +212,51 @@ export default function ProfileScreen() {
             />
           </View>
         </View>
+
+        <View style={s.badgeHead}>
+          <Txt variant="label" tone="muted">
+            YOUR BADGES · {badges.filter((b) => b.earned).length}/{badges.length}
+          </Txt>
+          {user.streak.days > 0 ? (
+            <View style={s.streakPill}>
+              <Flame size={14} color={c.pinkText} fill={c.pinkText} />
+              <Txt variant="caption" style={{ fontFamily: fonts.semibold }}>
+                {user.streak.days}-day streak
+              </Txt>
+            </View>
+          ) : null}
+        </View>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: space(1), paddingHorizontal: space(2) }}
+          style={{ marginHorizontal: -space(2) }}
+        >
+          {badges.map((b) => (
+            <View
+              key={b.id}
+              style={[s.badge, !b.earned && { opacity: 0.55 }]}
+              accessible
+              accessibilityLabel={`${b.title}. ${b.earned ? 'Earned' : b.hint}`}
+            >
+              <View style={[s.badgeIcon, b.earned && { backgroundColor: c.text }]}>
+                <b.icon size={20} color={b.earned ? c.inverse : c.muted} />
+              </View>
+              <Txt variant="caption" style={{ fontFamily: fonts.semibold }} numberOfLines={1}>
+                {b.title}
+              </Txt>
+              {b.earned ? (
+                <Txt variant="label" tone="muted">
+                  EARNED
+                </Txt>
+              ) : (
+                <View style={s.badgeBar}>
+                  <View style={[s.badgeFill, { width: `${Math.round(b.progress * 100)}%` }]} />
+                </View>
+              )}
+            </View>
+          ))}
+        </ScrollView>
 
         <Txt variant="label" tone="muted" style={s.group}>
           APPEARANCE
@@ -428,6 +478,45 @@ const useStyles = makeStyles((c) => ({
     gap: 4,
     marginTop: space(1),
   },
+  badgeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: space(2),
+  },
+  streakPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: c.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    height: 28,
+  },
+  badge: {
+    width: 104,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    padding: space(1.25),
+    gap: 6,
+    alignItems: 'flex-start',
+  },
+  badgeIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: c.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeBar: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: c.surfaceHigh,
+    alignSelf: 'stretch',
+    overflow: 'hidden',
+  },
+  badgeFill: { height: 4, backgroundColor: c.text },
   group: { marginTop: space(2), marginBottom: space(0.5) },
   segment: {
     flexDirection: 'row',

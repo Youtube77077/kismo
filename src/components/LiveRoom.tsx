@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   ChevronDown,
   ChevronUp,
+  Heart,
   Layers,
   Send,
   Share2,
@@ -30,7 +31,7 @@ import Animated, {
 
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import { services, useDraws } from '@/services';
+import { services, useDraws, useUser } from '@/services';
 import { capFor, currentDrawOf, nextItemOf, nextItemStartsAt, ticketsOf } from '@/sim/engine';
 import { ME, type ChatMessage, type Draw, type Show } from '@/sim/types';
 import { useApp } from '@/store';
@@ -39,6 +40,7 @@ import { fixed, fonts, makeStyles, radius, space, ThemeScope } from '@/theme';
 import { Avatar } from './Avatar';
 import { BuyButton } from './BuyButton';
 import { Confetti } from './Confetti';
+import { FloatingHearts, type FloatingHeartsHandle } from './FloatingHearts';
 import { Countdown } from './Countdown';
 import { DrawReel } from './DrawReel';
 import { ItemImage } from './ItemImage';
@@ -345,6 +347,39 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
   const [reelFor, setReelFor] = useState<string | null>(null);
   const [celebrate, setCelebrate] = useState(0);
   const chatRef = useRef<ScrollViewInstance>(null);
+  const hearts = useRef<FloatingHeartsHandle>(null);
+  const user = useUser();
+  const following = user.follows.includes(`creator:${show.creatorId}`);
+
+  useEffect(() => {
+    if (!active) return;
+    const watchTimer = setTimeout(() => services.user.markWatched(show.id), 8000);
+    const ambient = setInterval(() => {
+      if (Math.random() < 0.55) hearts.current?.burst(false);
+    }, 900);
+    return () => {
+      clearTimeout(watchTimer);
+      clearInterval(ambient);
+    };
+  }, [active, show.id]);
+
+  const toggleFollow = () => {
+    haptics.light();
+    const key = `creator:${show.creatorId}`;
+    services.user.update({
+      follows: following ? user.follows.filter((f) => f !== key) : [...user.follows, key],
+    });
+    if (!following)
+      toast(`You’re following ${creator?.name.split(' ')[0] ?? 'them'}`, {
+        body: 'We’ll let you know when they go live.',
+      });
+  };
+
+  const sendHeart = () => {
+    hearts.current?.burst(true);
+    haptics.tap();
+    services.user.update({ hearts: user.hearts + 1 });
+  };
 
   const [seen, setSeen] = useState(draw ? `${draw.id}:${draw.status}` : '');
   const key = draw ? `${draw.id}:${draw.status}` : '';
@@ -458,6 +493,19 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
             ) : null}
           </View>
         </Tap>
+        {!isHost ? (
+          <Tap
+            accessibilityLabel={following ? 'Following' : 'Follow'}
+            onPress={toggleFollow}
+            style={[s.follow, following && s.following]}
+            haptic="none"
+            testID="follow"
+          >
+            <Txt variant="label" color={following ? fixed.white : fixed.black}>
+              {following ? 'FOLLOWING' : 'FOLLOW'}
+            </Txt>
+          </Tap>
+        ) : null}
         <View style={s.row6}>
           <LiveBadge viewers={show.viewers} />
           {onClose ? (
@@ -497,6 +545,18 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
 
       {draw.status === 'closing' || showReel ? null : (
         <View style={[s.rail, { bottom: bottomInset + 250 }]}>
+          <Tap
+            accessibilityLabel="Send a heart"
+            onPress={sendHeart}
+            style={s.railBtn}
+            haptic="none"
+            testID="send-heart"
+          >
+            <Heart size={26} color={fixed.pink} fill={fixed.pink} />
+            <Txt variant="label" color={fixed.white} style={s.railLabel}>
+              Love
+            </Txt>
+          </Tap>
           <Tap
             accessibilityLabel="Items in this show"
             onPress={() => setItems(true)}
@@ -700,6 +760,11 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
         </View>
       </View>
 
+      {active ? (
+        <View pointerEvents="none" style={[s.heartsSlot, { bottom: bottomInset + 300 }]}>
+          <FloatingHearts ref={hearts} />
+        </View>
+      ) : null}
       {celebrate > 0 && revealed && active ? (
         <Confetti burstKey={`${draw.id}-${celebrate}`} count={iWon ? 110 : 60} />
       ) : null}
@@ -892,6 +957,20 @@ const useStyles = makeStyles(() => ({
     fontVariant: ['tabular-nums'],
   },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
+  follow: {
+    height: 28,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    backgroundColor: fixed.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  following: {
+    backgroundColor: 'rgba(11,11,11,0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.4)',
+  },
+  heartsSlot: { position: 'absolute', right: 0, width: 80, height: 240 },
   sellingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   sellingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: fixed.pink },
   upNext: {
