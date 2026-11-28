@@ -12,7 +12,7 @@ import { economics } from '@config/economics';
 
 describe('fees', () => {
   it('reads the configured rates', () => {
-    expect(economics.sellerRate).toBe(0.04);
+    expect(economics.sellerRate).toBe(0.08);
     expect(economics.buyerFee.low).toBe(50);
     expect(economics.buyerFee.high).toBe(75);
   });
@@ -28,10 +28,10 @@ describe('fees', () => {
   it('matches the 200 x 10 example with the flat buyer fee', () => {
     const p = projectDraw(1000, 200);
     expect(p.raised).toBe(200_000);
-    expect(p.sellerFee).toBe(8_000);
+    expect(p.sellerFee).toBe(16_000);
     expect(p.buyerFees).toBe(10_000);
-    expect(p.platformTotal).toBe(18_000);
-    expect(p.sellerReceives).toBe(192_000);
+    expect(p.platformTotal).toBe(26_000);
+    expect(p.sellerReceives).toBe(184_000);
   });
 
   it('adds the buyer fee to every ticket', () => {

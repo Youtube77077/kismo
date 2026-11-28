@@ -213,7 +213,7 @@ describe('simulator', () => {
       .filter((e) => e.drawId === d.id && e.kind === 'ticket')
       .reduce((s, e) => s + e.amount, 0);
     expect(balanceOf(w.ledger, Accounts.me) - before).toBe(
-      raised - Math.floor((raised * 400 + 5000) / 10000),
+      raised - Math.floor((raised * 800 + 5000) / 10000),
     );
   });
 
