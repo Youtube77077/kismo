@@ -1,25 +1,25 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors, radius } from '@/theme';
+import { radius, useTheme } from '@/theme';
 
 import { Txt } from './Txt';
 
 export function DemoBadge({ label = 'DEMO' }: { label?: string }) {
+  const { c } = useTheme();
   return (
-    <View style={styles.badge} accessibilityLabel="Demo mode">
-      <Txt variant="label" color={colors.muted}>
+    <View
+      accessibilityLabel="Demo mode"
+      style={{
+        borderWidth: 1,
+        borderColor: c.borderStrong,
+        borderRadius: radius.pill,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+      }}
+    >
+      <Txt variant="label" tone="muted">
         {label}
       </Txt>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-});

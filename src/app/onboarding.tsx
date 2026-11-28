@@ -1,29 +1,8 @@
 import { router } from 'expo-router';
-import {
-  Check,
-  ChevronLeft,
-  Gift,
-  ShieldCheck,
-  Sparkles,
-  Store,
-  Trophy,
-  type LucideIcon,
-} from 'lucide-react-native';
-import { useRef, useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  useWindowDimensions,
-  View,
-  type NativeScrollEvent,
-  type ScrollViewInstance,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { Check, ChevronLeft } from 'lucide-react-native';
+import { useState } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 import Animated, {
-  FadeIn,
   FadeInDown,
   FadeInRight,
   FadeOutLeft,
@@ -35,606 +14,301 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { CoinGlyph } from '@/components/Coins';
-import { Confetti } from '@/components/Confetti';
 import { ItemArt } from '@/components/ItemArt';
 import { Logo } from '@/components/Logo';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Tap } from '@/components/Tap';
+import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
-import { categories } from '@/data/categories';
+import { categories, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { services } from '@/services';
-import type { ArtKey, Category } from '@/sim/types';
-import type { Goal } from '@/store/user';
-import { colors, fonts, radius, space } from '@/theme';
+import { makeStyles, radius, space, useTheme } from '@/theme';
 
-const slides = [
-  {
-    title: 'Go live. Sell tickets. One winner.',
-    art: ['watch-chrono', 'sneaker-high', 'slab'] as ArtKey[],
-  },
-  { title: 'Every draw is provably fair.' },
-  { title: 'Start with 1,000 free demo coins.' },
-];
-
-type Step = 'intro' | 'age' | 'interests' | 'goal' | 'name' | 'done';
-const questionSteps: Step[] = ['age', 'interests', 'goal', 'name'];
-
-function Intro({ onDone }: { onDone: () => void }) {
-  const { width } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const [page, setPage] = useState(0);
-  const ref = useRef<ScrollViewInstance>(null);
-  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const p = Math.round(e.nativeEvent.contentOffset.x / width);
-    if (p !== page) setPage(p);
-  };
-  const next = () => {
-    if (page >= slides.length - 1) onDone();
-    else ref.current?.scrollTo({ x: (page + 1) * width, animated: true });
-  };
-  return (
-    <View
-      style={[
-        styles.flex,
-        { paddingTop: insets.top + space(2), paddingBottom: insets.bottom + space(2) },
-      ]}
-    >
-      <View style={styles.introTop}>
-        <Logo version="mark-white" height={40} />
-        <Tap accessibilityLabel="Skip intro" onPress={onDone} style={styles.skip}>
-          <Txt variant="bodyStrong" color={colors.muted}>
-            Skip
-          </Txt>
-        </Tap>
-      </View>
-      <ScrollView
-        ref={ref}
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onScroll={onScroll}
-        scrollEventThrottle={16}
-        style={styles.flex}
-      >
-        {slides.map((s, i) => (
-          <View key={s.title} style={[styles.slide, { width }]}>
-            <View style={styles.visual}>
-              {i === 0 ? <SlideOne /> : i === 1 ? <SlideTwo /> : <SlideThree />}
-            </View>
-            <Txt variant="display" style={styles.slideTitle}>
-              {s.title}
-            </Txt>
-          </View>
-        ))}
-      </ScrollView>
-      <View style={styles.introBottom}>
-        <View style={styles.dots} accessibilityLabel={`Slide ${page + 1} of ${slides.length}`}>
-          {slides.map((s, i) => (
-            <View key={s.title} style={[styles.dot, i === page && styles.dotActive]} />
-          ))}
-        </View>
-        <Button
-          label={page === slides.length - 1 ? 'Get started' : 'Next'}
-          onPress={next}
-          testID="onboarding-next"
-        />
-      </View>
-    </View>
-  );
-}
-
-function SlideOne() {
-  const arts: ArtKey[] = ['sneaker-high', 'watch-chrono', 'slab'];
-  return (
-    <View style={styles.collage}>
-      {arts.map((a, i) => (
-        <Animated.View
-          key={a}
-          entering={FadeInDown.delay(120 + i * 90).duration(360)}
-          style={[
-            styles.tile,
-            {
-              transform: [{ rotate: `${(i - 1) * 8}deg` }, { translateY: i === 1 ? -18 : 6 }],
-              zIndex: i === 1 ? 2 : 1,
-            },
-          ]}
-        >
-          <ItemArt art={a} />
-        </Animated.View>
-      ))}
-      <View style={styles.ticketStub}>
-        <Txt variant="label" color={colors.onLime}>
-          142 / 200 SOLD
-        </Txt>
-      </View>
-    </View>
-  );
-}
-
-function SlideTwo() {
-  return (
-    <View style={styles.proofCard}>
-      <View style={styles.proofIcon}>
-        <ShieldCheck color={colors.black} size={34} strokeWidth={2.2} />
-      </View>
-      <Txt variant="label" color={colors.muted}>
-        LOCKED BEFORE THE DRAW
-      </Txt>
-      <Txt variant="mono" color={colors.text} numberOfLines={2}>
-        9f2c…e81a 4b07 d3c5 77aa 1e90
-      </Txt>
-      <View style={styles.proofRow}>
-        <Check size={16} color={colors.lime} strokeWidth={3} />
-        <Txt variant="caption">Anyone can check the winner</Txt>
-      </View>
-    </View>
-  );
-}
-
-function SlideThree() {
-  return (
-    <View style={styles.coinWrap}>
-      <CoinGlyph size={96} />
-      <Txt variant="display" style={{ fontSize: 56, lineHeight: 60, marginTop: space(2) }}>
-        1,000
-      </Txt>
-      <Txt variant="caption" color={colors.muted}>
-        Demo coins. No real money.
-      </Txt>
-    </View>
-  );
-}
-
-function OptionCard({
-  icon: Icon,
-  title,
-  hint,
-  selected,
-  onPress,
-  multi,
-  index,
-}: {
-  icon: LucideIcon;
-  title: string;
-  hint: string;
-  selected: boolean;
-  onPress: () => void;
-  multi?: boolean;
-  index: number;
-}) {
-  return (
-    <Animated.View entering={FadeInDown.delay(index * 35).duration(240)}>
-      <Tap
-        accessibilityLabel={`${title}. ${hint}`}
-        accessibilityRole={multi ? 'checkbox' : 'radio'}
-        accessibilityState={{ checked: selected }}
-        onPress={onPress}
-        haptic="tap"
-        scaleTo={0.98}
-        style={[styles.option, selected && styles.optionSelected]}
-      >
-        <View style={[styles.optionIcon, selected && { backgroundColor: colors.black }]}>
-          <Icon size={22} color={colors.text} strokeWidth={2} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt variant="subheading" color={selected ? colors.black : colors.text}>
-            {title}
-          </Txt>
-          <Txt variant="caption" color={selected ? '#333333' : colors.muted} numberOfLines={2}>
-            {hint}
-          </Txt>
-        </View>
-        <View style={[styles.check, selected && styles.checkOn, !multi && { borderRadius: 12 }]}>
-          {selected ? <Check size={14} color={colors.white} strokeWidth={3} /> : null}
-        </View>
-      </Tap>
-    </Animated.View>
-  );
-}
+type Step = 'welcome' | 'age' | 'interests' | 'adult';
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
-  const [step, setStep] = useState<Step>('intro');
-  const [age, setAge] = useState(false);
-  const [under, setUnder] = useState(false);
-  const [interests, setInterests] = useState<Category[]>([]);
-  const [goal, setGoal] = useState<Goal | null>(null);
-  const [name, setName] = useState('');
+  const { width } = useWindowDimensions();
+  const s = useStyles();
+  const { c } = useTheme();
+  const [step, setStep] = useState<Step>('welcome');
+  const [interests, setInterests] = useState<CategoryId[]>([]);
   const [hint, setHint] = useState<string | null>(null);
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+  const tileW = (Math.min(width, 560) - space(6) - space(1.25)) / 2;
 
-  const qIndex = questionSteps.indexOf(step);
-  const progress = step === 'done' ? 1 : (qIndex + 1) / (questionSteps.length + 1);
-
-  const nudge = (message: string) => {
-    setHint(message);
-    haptics.warning();
-    shake.set(
-      withSequence(
-        withTiming(-8, { duration: 50 }),
-        withTiming(8, { duration: 50 }),
-        withTiming(-5, { duration: 50 }),
-        withTiming(0, { duration: 50 }),
-      ),
+  const finish = () => {
+    if (interests.length === 0) {
+      setHint('Pick at least one so we can show you the right things.');
+      haptics.warning();
+      shake.set(
+        withSequence(
+          withTiming(-8, { duration: 50 }),
+          withTiming(8, { duration: 50 }),
+          withTiming(0, { duration: 50 }),
+        ),
+      );
+      return;
+    }
+    haptics.success();
+    services.user.update({ onboarded: true, ageConfirmed: true, interests });
+    router.replace('/home');
+    setTimeout(
+      () => toast('You’re all set', { body: 'Change your interests any time in your profile.' }),
+      500,
     );
   };
 
-  const go = (s: Step) => {
-    setHint(null);
-    setStep(s);
-  };
-
-  const next = () => {
-    if (step === 'age') {
-      if (!age) return nudge('Tick the box to continue.');
-      go('interests');
-    } else if (step === 'interests') {
-      if (interests.length === 0) return nudge('Pick at least one.');
-      go('goal');
-    } else if (step === 'goal') {
-      if (!goal) return nudge('Pick one to continue.');
-      go('name');
-    } else if (step === 'name') {
-      haptics.success();
-      go('done');
-    } else if (step === 'done') {
-      services.user.update({
-        onboarded: true,
-        ageConfirmed: true,
-        interests,
-        goal: goal ?? 'win',
-        name: name.trim(),
-      });
-      router.replace('/home');
-    }
-  };
-
-  const back = () => {
-    const i = questionSteps.indexOf(step);
-    if (i <= 0) go('intro');
-    else go(questionSteps[i - 1]!);
-  };
-
-  if (step === 'intro') {
+  if (step === 'welcome') {
     return (
-      <View style={styles.screen}>
-        <Intro onDone={() => go('age')} />
+      <View
+        style={[
+          s.screen,
+          { paddingTop: insets.top + space(3), paddingBottom: insets.bottom + space(2) },
+        ]}
+      >
+        <View style={s.welcomeTop}>
+          <Logo version="mark" height={44} />
+        </View>
+        <View style={s.collage} accessibilityElementsHidden>
+          {(['sneaker-high', 'watch-chrono', 'vinyl'] as const).map((a, i) => (
+            <Animated.View
+              key={a}
+              entering={FadeInDown.delay(100 + i * 90).duration(360)}
+              style={[
+                s.tile,
+                {
+                  transform: [{ rotate: `${(i - 1) * 7}deg` }, { translateY: i === 1 ? -14 : 6 }],
+                  zIndex: i === 1 ? 2 : 1,
+                },
+              ]}
+            >
+              <ItemArt art={a} />
+            </Animated.View>
+          ))}
+        </View>
+        <View style={s.welcomeBody}>
+          <Txt variant="display">Win things you love, live.</Txt>
+          <Txt tone="muted">One ticket could be the one. Every draw is provably fair.</Txt>
+        </View>
+        <View style={s.footer}>
+          <Button label="Get started" onPress={() => setStep('age')} testID="onboarding-start" />
+          <Txt variant="caption" tone="muted" align="center">
+            18+ only
+          </Txt>
+        </View>
       </View>
     );
   }
 
-  if (under) {
+  if (step === 'adult') {
     return (
-      <View style={[styles.screen, styles.center, { padding: space(3) }]}>
+      <View style={[s.screen, { justifyContent: 'center', padding: space(3) }]}>
         <Txt variant="title" align="center">
           Kismo is for adults only
         </Txt>
-        <Txt color={colors.muted} align="center" style={{ marginTop: space(1) }}>
+        <Txt tone="muted" align="center" style={{ marginTop: space(1) }}>
           Come back when you’re 18. We’ll be here.
         </Txt>
         <Button
           label="Go back"
           variant="secondary"
-          onPress={() => setUnder(false)}
-          style={{ marginTop: space(3), alignSelf: 'stretch' }}
+          onPress={() => setStep('age')}
+          style={{ marginTop: space(3) }}
         />
       </View>
     );
   }
 
-  const cta =
-    step === 'done'
-      ? 'Start exploring'
-      : step === 'name'
-        ? name.trim()
-          ? 'Continue'
-          : 'Skip for now'
-        : 'Continue';
-  const leftLabel = step === 'name' ? 'Last one!' : step === 'goal' ? '2 more questions' : null;
-
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <View style={[styles.topRow, { paddingTop: insets.top + space(1) }]}>
-        {step !== 'done' ? (
-          <Tap accessibilityLabel="Back" onPress={back} style={styles.backBtn} haptic="tap">
-            <ChevronLeft color={colors.muted} size={26} />
-          </Tap>
-        ) : (
-          <View style={styles.backBtn} />
-        )}
+    <View style={[s.screen, { paddingTop: insets.top + space(1) }]}>
+      <View style={s.topRow}>
+        <Tap
+          accessibilityLabel="Back"
+          onPress={() => setStep(step === 'interests' ? 'age' : 'welcome')}
+          style={s.back}
+          haptic="tap"
+        >
+          <ChevronLeft color={c.muted} size={26} />
+        </Tap>
         <ProgressBar
-          value={progress}
-          height={12}
+          value={step === 'age' ? 0.45 : 0.8}
+          height={10}
           style={{ flex: 1 }}
           accessibilityLabel="Setup progress"
         />
-        <View style={styles.backBtn} />
+        <View style={s.back} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={s.body}>
         <Animated.View
           key={step}
           entering={FadeInRight.duration(240)}
           exiting={FadeOutLeft.duration(160)}
           style={{ gap: space(2) }}
         >
-          {leftLabel ? (
-            <Txt variant="label" color={colors.muted}>
-              {leftLabel.toUpperCase()}
-            </Txt>
-          ) : null}
-
-          {step === 'age' && (
+          {step === 'age' ? (
             <>
-              <Txt variant="title">First, a quick check.</Txt>
-              <Animated.View style={shakeStyle}>
-                <OptionCard
-                  index={0}
-                  icon={ShieldCheck}
-                  title="I confirm I’m 18 or older"
-                  hint="Kismo is for adults only."
-                  selected={age}
-                  onPress={() => setAge((v) => !v)}
-                  multi
-                />
-              </Animated.View>
-              <Txt variant="caption" color={colors.muted}>
-                Demo only. The real app will check your ID before your first ticket.
+              <Txt variant="title">Are you 18 or older?</Txt>
+              <Tap
+                accessibilityLabel="Yes, I’m 18 or older"
+                onPress={() => setStep('interests')}
+                haptic="light"
+                style={s.option}
+                testID="age-yes"
+              >
+                <Txt variant="subheading">Yes, I’m 18 or older</Txt>
+                <Check size={20} color={c.text} />
+              </Tap>
+              <Tap
+                accessibilityLabel="No"
+                onPress={() => setStep('adult')}
+                haptic="tap"
+                style={s.option}
+              >
+                <Txt variant="subheading">No</Txt>
+              </Tap>
+              <Txt variant="caption" tone="muted">
+                Demo only. The real app checks your ID before your first ticket.
               </Txt>
             </>
-          )}
-
-          {step === 'interests' && (
+          ) : (
             <>
-              <Txt variant="title">What are you into?</Txt>
-              <Txt color={colors.muted}>Pick all that fit.</Txt>
-              <Animated.View style={[{ gap: space(1.25) }, shakeStyle]}>
-                {categories.map((c, i) => (
-                  <OptionCard
-                    key={c.id}
-                    index={i}
-                    icon={c.icon}
-                    title={c.label}
-                    hint={c.hint}
-                    multi
-                    selected={interests.includes(c.id)}
-                    onPress={() =>
-                      setInterests((prev) =>
-                        prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id],
-                      )
-                    }
-                  />
-                ))}
-              </Animated.View>
-            </>
-          )}
-
-          {step === 'goal' && (
-            <>
-              <Txt variant="title">Which will you do most?</Txt>
-              <Animated.View style={[{ gap: space(1.25) }, shakeStyle]}>
-                <OptionCard
-                  index={0}
-                  icon={Trophy}
-                  title="Win things"
-                  hint="Grab tickets in live draws"
-                  selected={goal === 'win'}
-                  onPress={() => setGoal('win')}
-                />
-                <OptionCard
-                  index={1}
-                  icon={Store}
-                  title="Sell my stuff"
-                  hint="Go live and sell tickets for an item"
-                  selected={goal === 'sell'}
-                  onPress={() => setGoal('sell')}
-                />
-                <OptionCard
-                  index={2}
-                  icon={Sparkles}
-                  title="A bit of both"
-                  hint="Win some, sell some"
-                  selected={goal === 'both'}
-                  onPress={() => setGoal('both')}
-                />
-              </Animated.View>
-            </>
-          )}
-
-          {step === 'name' && (
-            <>
-              <Txt variant="title">What should we call you?</Txt>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                placeholder="Your first name"
-                placeholderTextColor={colors.muted}
-                style={styles.input}
-                autoFocus
-                maxLength={24}
-                returnKeyType="done"
-                onSubmitEditing={next}
-                accessibilityLabel="Your first name"
-                autoComplete="given-name"
-              />
-              <Txt variant="caption" color={colors.muted}>
-                Shown in live chat when you grab tickets.
-              </Txt>
-            </>
-          )}
-
-          {step === 'done' && (
-            <Animated.View entering={FadeIn.duration(300)} style={styles.done}>
-              <View style={styles.doneIcon}>
-                <Gift size={40} color={colors.black} strokeWidth={2} />
+              <View style={{ gap: 4 }}>
+                <Txt variant="label" tone="muted">
+                  LAST ONE
+                </Txt>
+                <Txt variant="title">What are you into?</Txt>
+                <Txt tone="muted">Pick a few.</Txt>
               </View>
-              <Txt variant="display" align="center">
-                You’re all set{name.trim() ? `, ${name.trim()}` : ''}.
-              </Txt>
-              <Txt color={colors.muted} align="center">
-                You start with 1,000 demo coins.
-              </Txt>
-            </Animated.View>
+              <Animated.View style={[s.grid, shakeStyle]}>
+                {categories.map((cat, i) => {
+                  const on = interests.includes(cat.id);
+                  const Icon = cat.icon;
+                  return (
+                    <Animated.View key={cat.id} entering={FadeInDown.delay(i * 25).duration(220)}>
+                      <Tap
+                        accessibilityLabel={cat.label}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                        onPress={() => {
+                          setHint(null);
+                          setInterests((prev) =>
+                            prev.includes(cat.id)
+                              ? prev.filter((x) => x !== cat.id)
+                              : [...prev, cat.id],
+                          );
+                        }}
+                        haptic="tap"
+                        scaleTo={0.96}
+                        style={[s.interest, { width: tileW }, on && s.interestOn]}
+                        testID={`interest-${cat.id}`}
+                      >
+                        <Icon size={22} color={on ? c.inverse : c.text} strokeWidth={2} />
+                        <Txt variant="bodyStrong" color={on ? c.inverse : c.text} numberOfLines={1}>
+                          {cat.label}
+                        </Txt>
+                        {on ? (
+                          <View style={s.tick}>
+                            <Check size={12} color={c.text} strokeWidth={3} />
+                          </View>
+                        ) : null}
+                      </Tap>
+                    </Animated.View>
+                  );
+                })}
+              </Animated.View>
+            </>
           )}
         </Animated.View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + space(2) }]}>
-        {hint ? (
-          <Txt
-            variant="caption"
-            align="center"
-            accessibilityRole="alert"
-            style={{ marginBottom: space(1) }}
-          >
-            {hint}
-          </Txt>
-        ) : null}
-        <Button label={cta} onPress={next} testID="onboarding-continue" />
-        {step === 'age' ? (
-          <Tap
-            accessibilityLabel="I’m under 18"
-            onPress={() => setUnder(true)}
-            style={styles.under}
-          >
-            <Txt variant="caption" color={colors.muted}>
-              I’m under 18
+      {step === 'interests' ? (
+        <View style={[s.footer, { paddingBottom: insets.bottom + space(2) }]}>
+          {hint ? (
+            <Txt variant="caption" align="center" accessibilityRole="alert">
+              {hint}
             </Txt>
-          </Tap>
-        ) : null}
-      </View>
-      {step === 'done' ? <Confetti burstKey="onboarding" count={50} /> : null}
-    </KeyboardAvoidingView>
+          ) : null}
+          <Button
+            label={interests.length ? `Continue with ${interests.length}` : 'Continue'}
+            onPress={finish}
+            testID="onboarding-continue"
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  flex: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  introTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space(3),
-  },
-  skip: { height: 44, justifyContent: 'center', paddingHorizontal: space(1) },
-  slide: { paddingHorizontal: space(3), justifyContent: 'center', gap: space(4) },
-  visual: { height: 280, alignItems: 'center', justifyContent: 'center' },
-  slideTitle: { maxWidth: 360 },
-  introBottom: { paddingHorizontal: space(3), gap: space(2.5) },
-  dots: { flexDirection: 'row', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.borderStrong },
-  dotActive: { width: 24, backgroundColor: colors.text },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
+  welcomeTop: { paddingHorizontal: space(3) },
   collage: {
-    width: 320,
-    height: 240,
+    height: 250,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    marginVertical: space(2),
   },
   tile: {
-    width: 140,
-    height: 180,
+    width: 128,
+    height: 168,
     borderRadius: radius.lg,
     overflow: 'hidden',
-    marginHorizontal: -16,
-    borderWidth: 2,
-    borderColor: colors.bg,
+    marginHorizontal: -14,
+    borderWidth: 3,
+    borderColor: c.bg,
   },
-  ticketStub: {
-    position: 'absolute',
-    bottom: 0,
-    backgroundColor: colors.lime,
-    borderRadius: radius.pill,
-    paddingHorizontal: space(2),
-    paddingVertical: space(1),
-    zIndex: 3,
-  },
-  proofCard: {
-    width: 300,
-    backgroundColor: colors.surface,
-    borderRadius: radius.lg,
-    padding: space(3),
+  welcomeBody: {
+    flex: 1,
+    paddingHorizontal: space(3),
     gap: space(1.5),
-    borderWidth: 1,
-    borderColor: colors.border,
+    justifyContent: 'flex-end',
+    paddingBottom: space(3),
   },
-  proofIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: space(1),
-  },
-  proofRow: { flexDirection: 'row', alignItems: 'center', gap: space(1), marginTop: space(1) },
-  coinWrap: { alignItems: 'center' },
+  footer: { paddingHorizontal: space(3), gap: space(1.25) },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1),
     paddingHorizontal: space(1),
   },
-  backBtn: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   body: { paddingHorizontal: space(3), paddingTop: space(3), paddingBottom: space(4) },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: space(1.5),
-    padding: space(2),
-    borderRadius: radius.lg,
-    backgroundColor: colors.surface,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-    minHeight: 72,
-  },
-  optionSelected: { backgroundColor: colors.white, borderColor: colors.white },
-  optionIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  check: {
-    width: 24,
-    height: 24,
-    borderRadius: 7,
-    borderWidth: 2,
-    borderColor: colors.borderStrong,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkOn: { backgroundColor: colors.black, borderColor: colors.black },
-  input: {
-    height: 60,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
+    justifyContent: 'space-between',
+    minHeight: 64,
     paddingHorizontal: space(2),
-    color: colors.text,
-    fontFamily: fonts.semibold,
-    fontSize: 20,
+    borderRadius: radius.lg,
     borderWidth: 1.5,
-    borderColor: colors.borderStrong,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surface,
   },
-  done: { alignItems: 'center', gap: space(2), paddingTop: space(6) },
-  doneIcon: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: colors.white,
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1.25) },
+  interest: {
+    height: 92,
+    borderRadius: radius.lg,
+    padding: space(1.5),
+    justifyContent: 'space-between',
+    backgroundColor: c.surface,
+    borderWidth: 1.5,
+    borderColor: c.border,
+  },
+  interestOn: { backgroundColor: c.text, borderColor: c.text },
+  tick: {
+    position: 'absolute',
+    top: space(1),
+    right: space(1),
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: c.inverse,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  footer: { paddingHorizontal: space(3), paddingTop: space(1) },
-  under: { height: 44, alignItems: 'center', justifyContent: 'center', marginTop: space(0.5) },
-});
+}));

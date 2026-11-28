@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -11,7 +11,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { haptics } from '@/lib/haptics';
 import { createRng } from '@/lib/rng';
-import { colors, fonts, radius, space } from '@/theme';
+import { fonts, radius, space, makeStyles, useTheme } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -30,6 +30,8 @@ export function DrawReel({
   seed: string;
   onLanded?: () => void;
 }) {
+  const { c } = useTheme();
+  const styles = useStyles();
   const reduce = useReducedMotion();
   const numbers = useMemo(() => {
     const rng = createRng(seed.split('').reduce((h, c) => (h * 33 + c.charCodeAt(0)) >>> 0, 5381));
@@ -60,7 +62,7 @@ export function DrawReel({
       accessibilityLabel="Drawing the winning ticket"
       accessibilityLiveRegion="polite"
     >
-      <Txt variant="label" color={colors.muted} align="center">
+      <Txt variant="label" color={c.muted} align="center">
         DRAWING FROM {total} TICKETS
       </Txt>
       <View style={styles.window}>
@@ -79,22 +81,22 @@ export function DrawReel({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   wrap: { gap: space(1.5), alignItems: 'stretch', width: '100%' },
   window: {
     height: ITEM * 3,
     overflow: 'hidden',
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   item: { height: ITEM, alignItems: 'center', justifyContent: 'center' },
   number: {
     fontFamily: fonts.bold,
     fontSize: 64,
     lineHeight: 72,
-    color: colors.text,
+    color: c.text,
     fontVariant: ['tabular-nums'],
     letterSpacing: -2,
   },
@@ -103,7 +105,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: ITEM,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     opacity: 0.72,
   },
   fadeTop: { top: 0 },
@@ -116,6 +118,6 @@ const styles = StyleSheet.create({
     height: ITEM,
     borderRadius: radius.md,
     borderWidth: 3,
-    borderColor: colors.lime,
+    borderColor: c.lime,
   },
-});
+}));

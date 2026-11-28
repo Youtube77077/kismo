@@ -1,7 +1,7 @@
 import type { OrderQuote } from '@/lib/fees';
 import type { Cents } from '@/lib/money';
 import type { CreateDrawInput } from '@/sim/engine';
-import type { ChatMessage, Creator, DayStat, Draw, SimEvent } from '@/sim/types';
+import type { ChatMessage, Creator, DayStat, Draw, Show, SimEvent } from '@/sim/types';
 import type { UserProfile } from '@/store/user';
 
 export type Unsubscribe = () => void;
@@ -9,6 +9,7 @@ export type Unsubscribe = () => void;
 export type DrawsSnapshot = {
   now: number;
   draws: Record<string, Draw>;
+  shows: Record<string, Show>;
   creators: Record<string, Creator>;
   chat: Record<string, ChatMessage[]>;
 };
@@ -17,10 +18,11 @@ export interface DrawService {
   subscribe(listener: () => void): Unsubscribe;
   getSnapshot(): DrawsSnapshot;
   onEvents(listener: (events: SimEvent[]) => void): Unsubscribe;
-  watch(drawId: string | null): void;
+  watch(roomId: string | null): void;
   buyTickets(drawId: string, quantity: number): Promise<void>;
-  createDraw(input: CreateDrawInput): Promise<string>;
-  postChat(drawId: string, text: string): Promise<void>;
+  createListing(input: CreateDrawInput): Promise<string>;
+  createShow(title: string, items: CreateDrawInput[]): Promise<string>;
+  postChat(roomId: string, text: string): Promise<void>;
   confirmDelivery(drawId: string): Promise<void>;
 }
 
@@ -47,7 +49,7 @@ export interface WalletService {
   subscribe(listener: () => void): Unsubscribe;
   getSnapshot(): WalletSnapshot;
   quote(ticketPrice: Cents, quantity: number): OrderQuote;
-  addDemoCoins(amount: Cents): Promise<void>;
+  addFunds(amount: Cents): Promise<void>;
 }
 
 export interface UserService {
@@ -69,6 +71,7 @@ export type PlatformSnapshot = {
   paidToSellers: Cents;
   drawsCompleted: number;
   liveDraws: number;
+  liveShows: number;
   viewers: number;
   daily: { day: number; sales: Cents; revenue: Cents; draws: number }[];
   pending: Creator[];

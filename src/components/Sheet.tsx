@@ -8,7 +8,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, space } from '@/theme';
+import { makeStyles, radius, space } from '@/theme';
 
 export function Sheet({
   visible,
@@ -22,6 +22,7 @@ export function Sheet({
   label: string;
 }) {
   const insets = useSafeAreaInsets();
+  const styles = useStyles();
   const y = useSharedValue(400);
   const fade = useSharedValue(0);
   useEffect(() => {
@@ -63,14 +64,14 @@ export function Sheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   backdrop: { backgroundColor: 'rgba(0,0,0,0.6)' },
   sheet: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: colors.surface,
+    backgroundColor: c.bg,
     borderTopLeftRadius: radius.lg + 4,
     borderTopRightRadius: radius.lg + 4,
     paddingHorizontal: space(2.5),
@@ -83,8 +84,8 @@ const styles = StyleSheet.create({
     width: 40,
     height: 5,
     borderRadius: 3,
-    backgroundColor: colors.borderStrong,
+    backgroundColor: c.borderStrong,
     alignSelf: 'center',
     marginBottom: space(2),
   },
-});
+}));

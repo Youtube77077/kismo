@@ -14,21 +14,21 @@ import Svg, {
 } from 'react-native-svg';
 
 import type { ArtKey } from '@/sim/types';
+import { useTheme } from '@/theme';
 
 type Props = { art: ArtKey; width?: number | string; height?: number | string; backdrop?: boolean };
 
-function Backdrop({ id }: { id: string }) {
+function Backdrop({ id, from, to }: { id: string; from: string; to: string }) {
   return (
     <>
       <Defs>
         <RadialGradient id={`bg-${id}`} cx="50%" cy="42%" r="70%">
-          <Stop offset="0" stopColor="#2E2E2E" />
-          <Stop offset="0.55" stopColor="#1A1A1A" />
-          <Stop offset="1" stopColor="#0F0F0F" />
+          <Stop offset="0" stopColor={from} />
+          <Stop offset="1" stopColor={to} />
         </RadialGradient>
       </Defs>
       <Rect width="400" height="300" fill={`url(#bg-${id})`} />
-      <Ellipse cx="200" cy="262" rx="130" ry="12" fill="#000" opacity={0.45} />
+      <Ellipse cx="200" cy="262" rx="130" ry="12" fill="#000" opacity={0.28} />
     </>
   );
 }
@@ -467,6 +467,261 @@ function Console() {
   );
 }
 
+function Lamp() {
+  return (
+    <G>
+      <Path d="M140 70 l90 -30 l30 70 l-110 20 z" fill="#C9A24A" />
+      <Path d="M150 72 l78 -26" stroke="#FFFFFF" strokeOpacity={0.35} strokeWidth={4} />
+      <Ellipse cx="205" cy="122" rx="30" ry="8" fill="#FFF6C8" opacity={0.9} />
+      <Line
+        x1="200"
+        y1="125"
+        x2="170"
+        y2="230"
+        stroke="#B8912A"
+        strokeWidth={8}
+        strokeLinecap="round"
+      />
+      <Circle cx="170" cy="230" r="8" fill="#B8912A" />
+      <Ellipse cx="185" cy="252" rx="56" ry="10" fill="#8C6D1F" />
+      <Rect x="129" y="242" width="112" height="10" rx="5" fill="#B8912A" />
+    </G>
+  );
+}
+
+function Perfume() {
+  return (
+    <G>
+      <Rect x="175" y="52" width="50" height="36" rx="6" fill="#1A1A1A" />
+      <Rect x="188" y="88" width="24" height="16" fill="#C9A24A" />
+      <Rect x="130" y="104" width="140" height="150" rx="22" fill="#F2D7B6" opacity={0.92} />
+      <Rect x="142" y="116" width="116" height="126" rx="16" fill="#E8B985" opacity={0.85} />
+      <Rect x="158" y="160" width="84" height="40" rx="4" fill="#FFFFFF" />
+      <Rect x="170" y="172" width="60" height="5" rx="2" fill="#141414" />
+      <Rect x="178" y="184" width="44" height="4" rx="2" fill="#141414" opacity={0.5} />
+      <Path
+        d="M144 120 q6 60 0 118"
+        stroke="#FFFFFF"
+        strokeOpacity={0.6}
+        strokeWidth={6}
+        fill="none"
+        strokeLinecap="round"
+      />
+    </G>
+  );
+}
+
+function Skateboard() {
+  return (
+    <G>
+      <Rect
+        x="70"
+        y="120"
+        width="260"
+        height="56"
+        rx="28"
+        fill="#141414"
+        transform="rotate(-12 200 148)"
+      />
+      <Rect
+        x="86"
+        y="128"
+        width="228"
+        height="40"
+        rx="20"
+        fill="#C8FF00"
+        transform="rotate(-12 200 148)"
+      />
+      <Path
+        d="M150 150 l30 -20 l20 26 l30 -24"
+        stroke="#141414"
+        strokeWidth={8}
+        fill="none"
+        transform="rotate(-12 200 148)"
+      />
+      <Circle cx="120" cy="206" r="16" fill="#F3F1EA" />
+      <Circle cx="290" cy="170" r="16" fill="#F3F1EA" />
+      <Circle cx="120" cy="206" r="6" fill="#8A8A8A" />
+      <Circle cx="290" cy="170" r="6" fill="#8A8A8A" />
+    </G>
+  );
+}
+
+function Figure() {
+  return (
+    <G>
+      <Rect x="120" y="40" width="160" height="220" rx="12" fill="#F4F4F4" />
+      <Rect x="132" y="52" width="136" height="168" rx="8" fill="#1F2A44" />
+      <Circle cx="200" cy="100" r="26" fill="#F2C9A0" />
+      <Path d="M174 92 q26 -30 52 0 v-10 q-26 -24 -52 0z" fill="#141414" />
+      <Rect x="172" y="128" width="56" height="64" rx="12" fill="#FF2D8A" />
+      <Rect x="176" y="190" width="18" height="26" rx="4" fill="#141414" />
+      <Rect x="206" y="190" width="18" height="26" rx="4" fill="#141414" />
+      <Rect x="150" y="230" width="100" height="10" rx="3" fill="#141414" />
+      <Rect x="170" y="244" width="60" height="6" rx="3" fill="#8A8A8A" />
+    </G>
+  );
+}
+
+function Vinyl() {
+  return (
+    <G>
+      <Rect x="70" y="60" width="180" height="180" rx="6" fill="#E9D8B8" />
+      <Rect x="86" y="76" width="148" height="148" fill="#2B3A55" />
+      <Circle cx="160" cy="150" r="46" fill="#F3A64A" />
+      <Circle cx="250" cy="150" r="92" fill="#111111" />
+      {[80, 68, 56].map((r) => (
+        <Circle key={r} cx="250" cy="150" r={r} fill="none" stroke="#2A2A2A" strokeWidth={2} />
+      ))}
+      <Circle cx="250" cy="150" r="30" fill="#C8FF00" />
+      <Circle cx="250" cy="150" r="4" fill="#111111" />
+      <Path
+        d="M190 90 a80 80 0 0 1 60 -26"
+        stroke="#FFFFFF"
+        strokeOpacity={0.15}
+        strokeWidth={8}
+        fill="none"
+      />
+    </G>
+  );
+}
+
+function Print() {
+  return (
+    <G>
+      <Rect x="110" y="40" width="180" height="230" fill="#141414" />
+      <Rect x="122" y="52" width="156" height="206" fill="#F3F1EA" />
+      <Circle cx="200" cy="130" r="48" fill="#FF2D8A" />
+      <Rect x="140" y="160" width="120" height="60" fill="#1F2A44" opacity={0.9} />
+      <Path d="M140 220 l40 -40 l30 26 l20 -16 l30 30z" fill="#C8FF00" />
+      <Rect x="236" y="240" width="32" height="4" rx="2" fill="#141414" opacity={0.6} />
+    </G>
+  );
+}
+
+function RingArt() {
+  return (
+    <G>
+      <Ellipse cx="200" cy="190" rx="78" ry="64" fill="none" stroke="#D4AF37" strokeWidth={22} />
+      <Ellipse
+        cx="200"
+        cy="190"
+        rx="78"
+        ry="64"
+        fill="none"
+        stroke="#FFF1B8"
+        strokeOpacity={0.5}
+        strokeWidth={4}
+      />
+      <Path d="M170 110 l30 -40 l30 40 l-30 22z" fill="#DDEBFF" />
+      <Path d="M170 110 l30 22 l30 -22" fill="#B9D3F5" />
+      <Path d="M186 92 l14 -18" stroke="#FFFFFF" strokeWidth={4} strokeLinecap="round" />
+    </G>
+  );
+}
+
+function Sunglasses() {
+  return (
+    <G>
+      <Path d="M70 120 h260" stroke="#5A3A22" strokeWidth={10} strokeLinecap="round" />
+      <Rect x="80" y="112" width="104" height="80" rx="34" fill="#6B4423" />
+      <Rect x="216" y="112" width="104" height="80" rx="34" fill="#6B4423" />
+      <Rect x="90" y="122" width="84" height="60" rx="26" fill="#1A1A1A" />
+      <Rect x="226" y="122" width="84" height="60" rx="26" fill="#1A1A1A" />
+      <Path d="M184 132 q16 -10 32 0" stroke="#6B4423" strokeWidth={10} fill="none" />
+      <Path
+        d="M100 134 l30 -6"
+        stroke="#FFFFFF"
+        strokeOpacity={0.4}
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+      <Path
+        d="M236 134 l30 -6"
+        stroke="#FFFFFF"
+        strokeOpacity={0.4}
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+    </G>
+  );
+}
+
+function Guitar() {
+  return (
+    <G transform="rotate(-28 200 150)">
+      <Rect x="192" y="20" width="16" height="140" fill="#3A2614" />
+      <Rect x="186" y="10" width="28" height="26" rx="4" fill="#141414" />
+      <Path
+        d="M200 150 c-60 0 -70 40 -50 64 c-30 30 -10 76 50 76 c60 0 80 -46 50 -76 c20 -24 10 -64 -50 -64z"
+        fill="#C2410C"
+      />
+      <Path
+        d="M200 165 c-40 0 -50 30 -36 48 c-22 24 -6 60 36 60 c42 0 58 -36 36 -60 c14 -18 4 -48 -36 -48z"
+        fill="#F59E0B"
+        opacity={0.75}
+      />
+      <Rect x="180" y="226" width="40" height="8" rx="2" fill="#141414" />
+      <Circle cx="200" cy="200" r="10" fill="#141414" />
+    </G>
+  );
+}
+
+function Comic() {
+  return (
+    <G>
+      <Rect x="128" y="22" width="144" height="236" rx="10" fill="#E9EEF2" opacity={0.95} />
+      <Rect
+        x="140"
+        y="34"
+        width="120"
+        height="30"
+        rx="4"
+        fill="#FFFFFF"
+        stroke="#1F6FEB"
+        strokeWidth={2}
+      />
+      <Rect x="226" y="38" width="26" height="22" rx="3" fill="#1F6FEB" />
+      <Rect x="146" y="74" width="108" height="170" fill="#FFD43B" />
+      <Rect x="152" y="80" width="96" height="28" fill="#E03131" />
+      <Path d="M160 90 h80" stroke="#FFFFFF" strokeWidth={6} />
+      <Circle cx="200" cy="160" r="30" fill="#1F2A44" />
+      <Path d="M170 230 l30 -50 l30 50z" fill="#E03131" />
+    </G>
+  );
+}
+
+function Chair() {
+  return (
+    <G>
+      <Path d="M130 80 q70 -40 140 0 v90 h-140z" fill="#8B5A2B" />
+      <Path d="M140 92 q60 -30 120 0 v70 h-120z" fill="#2B2B2B" />
+      <Rect x="120" y="160" width="160" height="34" rx="12" fill="#2B2B2B" />
+      <Path
+        d="M136 194 l-14 66 M264 194 l14 66 M170 194 l-6 60 M230 194 l6 60"
+        stroke="#8B5A2B"
+        strokeWidth={10}
+        strokeLinecap="round"
+      />
+    </G>
+  );
+}
+
+function Jersey() {
+  return (
+    <G>
+      <Path
+        d="M150 50 q50 26 100 0 l70 34 l-24 60 l-30 -12 v126 h-132 v-126 l-30 12 l-24 -60z"
+        fill="#F5F5F5"
+      />
+      <Path d="M150 50 q50 26 100 0 l-10 -4 q-40 20 -80 0z" fill="#141414" />
+      <Path d="M134 120 v140 M266 120 v140" stroke="#C8FF00" strokeWidth={10} />
+      <Path d="M182 120 h36 l-6 18 h-10 l-6 60" stroke="#141414" strokeWidth={12} fill="none" />
+      <Rect x="176" y="214" width="48" height="8" rx="3" fill="#141414" opacity={0.6} />
+    </G>
+  );
+}
+
 const renderers: Record<ArtKey, () => React.ReactElement> = {
   'watch-diver': () => <Watch dial="#1E4D3A" lume="#F3F1EA" metal="#C9CCD0" strap="bracelet" />,
   'watch-dress': () => <Watch dial="#F3EAD7" lume="#3A2E1E" metal="#D4AF37" strap="leather" />,
@@ -482,6 +737,18 @@ const renderers: Record<ArtKey, () => React.ReactElement> = {
   headphones: () => <Headphones />,
   camera: () => <Camera />,
   console: () => <Console />,
+  lamp: () => <Lamp />,
+  perfume: () => <Perfume />,
+  skateboard: () => <Skateboard />,
+  figure: () => <Figure />,
+  vinyl: () => <Vinyl />,
+  print: () => <Print />,
+  ring: () => <RingArt />,
+  sunglasses: () => <Sunglasses />,
+  guitar: () => <Guitar />,
+  comic: () => <Comic />,
+  chair: () => <Chair />,
+  jersey: () => <Jersey />,
 };
 
 export const ItemArt = memo(function ItemArt({
@@ -490,6 +757,7 @@ export const ItemArt = memo(function ItemArt({
   height = '100%',
   backdrop = true,
 }: Props) {
+  const { c } = useTheme();
   const render = renderers[art] ?? renderers.camera;
   return (
     <View style={{ width: width as number, height: height as number }}>
@@ -501,7 +769,7 @@ export const ItemArt = memo(function ItemArt({
           preserveAspectRatio="none"
           style={StyleSheet.absoluteFill}
         >
-          <Backdrop id={art} />
+          <Backdrop id={`${art}-${c.backdropTo}`} from={c.backdropFrom} to={c.backdropTo} />
         </Svg>
       ) : null}
       <Svg

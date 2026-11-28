@@ -11,9 +11,23 @@ export function applyRate(amount: Cents, rate: number): Cents {
   return Math.floor((amount * toBasisPoints(rate) + 5_000) / 10_000);
 }
 
+type Tier = { readonly minQuantity: number; readonly rate: number };
+
+export function volumeRate(
+  quantity: number,
+  tiers: readonly Tier[] = economics.volumeTiers,
+): number {
+  let rate = 0;
+  for (const t of tiers) if (quantity >= t.minQuantity) rate = Math.max(rate, t.rate);
+  return rate;
+}
+
 export type OrderQuote = {
   quantity: number;
   ticketPrice: Cents;
+  listTotal: Cents;
+  discount: Cents;
+  discountRate: number;
   subtotal: Cents;
   fees: Cents;
   total: Cents;
@@ -22,19 +36,37 @@ export type OrderQuote = {
 export function quoteOrder(
   ticketPrice: Cents,
   quantity: number,
-  buyerRate: number = economics.buyerRate,
+  rates: { buyerRate: number; volumeTiers: readonly Tier[] } = economics,
 ): OrderQuote {
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error('quantity must be at least 1');
-  const subtotal = ticketPrice * quantity;
-  const fees = applyRate(subtotal, buyerRate);
-  return { quantity, ticketPrice, subtotal, fees, total: subtotal + fees };
+  const listTotal = ticketPrice * quantity;
+  const discountRate = volumeRate(quantity, rates.volumeTiers);
+  const discount = applyRate(listTotal, discountRate);
+  const subtotal = listTotal - discount;
+  const fees = applyRate(subtotal, rates.buyerRate);
+  return {
+    quantity,
+    ticketPrice,
+    listTotal,
+    discount,
+    discountRate,
+    subtotal,
+    fees,
+    total: subtotal + fees,
+  };
 }
 
-export type SellerSettlement = {
-  gross: Cents;
-  sellerFee: Cents;
-  payout: Cents;
-};
+export function maxTicketsPerPerson(
+  ticketPrice: Cents,
+  totalTickets: number,
+  limits: { maxShare: number; maxSpend: Cents } = economics,
+): number {
+  const byShare = Math.max(1, Math.floor(totalTickets * limits.maxShare));
+  const bySpend = Math.max(1, Math.floor(limits.maxSpend / Math.max(1, ticketPrice)));
+  return Math.min(byShare, bySpend);
+}
+
+export type SellerSettlement = { gross: Cents; sellerFee: Cents; payout: Cents };
 
 export function settleSeller(
   gross: Cents,

@@ -18,7 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { CoinGlyph } from '@/components/Coins';
+
 import { DemoBadge } from '@/components/DemoBadge';
 import { Screen, TopBar } from '@/components/Screen';
 import { Slider } from '@/components/Slider';
@@ -28,11 +28,11 @@ import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categoryLabel } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
-import { formatCoins, formatCompact, formatCount } from '@/lib/money';
+import { formatMoney, formatMoneyCompact, formatCount } from '@/lib/money';
 import { formatAgo, formatDay } from '@/lib/time';
 import { services, usePlatform } from '@/services';
 import type { Creator } from '@/sim/types';
-import { colors, fonts, radius, space } from '@/theme';
+import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 import { economics } from '@config/economics';
 
 const SPEEDS = [1, 2, 5, 10, 20];
@@ -49,6 +49,8 @@ function Kpi({
   value: string;
   sub?: string;
 }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   return (
     <View
       style={styles.kpi}
@@ -56,8 +58,8 @@ function Kpi({
       accessibilityLabel={`${label}: ${value}${sub ? `, ${sub}` : ''}`}
     >
       <View style={styles.kpiHead}>
-        <Icon size={15} color={colors.muted} />
-        <Txt variant="caption" color={colors.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
+        <Icon size={15} color={c.muted} />
+        <Txt variant="caption" color={c.muted} numberOfLines={1} style={{ flexShrink: 1 }}>
           {label}
         </Txt>
       </View>
@@ -70,7 +72,7 @@ function Kpi({
         {value}
       </Txt>
       {sub ? (
-        <Txt variant="caption" color={colors.muted} numberOfLines={1}>
+        <Txt variant="caption" color={c.muted} numberOfLines={1}>
           {sub}
         </Txt>
       ) : null}
@@ -83,6 +85,8 @@ function RevenueChart({
 }: {
   daily: { day: number; revenue: number; sales: number; draws: number }[];
 }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   const data = daily.slice(-14);
   const [selected, setSelected] = useState<number | null>(null);
   const max = Math.max(1, ...data.map((d) => d.revenue));
@@ -97,20 +101,20 @@ function RevenueChart({
       <View style={styles.chartHead}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant="subheading">Revenue per day</Txt>
-          <Txt variant="caption" color={colors.muted}>
+          <Txt variant="caption" color={c.muted}>
             Last 14 days · tap a bar
           </Txt>
         </View>
         {focus ? (
           <View style={styles.tooltip} accessibilityLiveRegion="polite">
-            <Txt variant="caption" color={colors.muted}>
+            <Txt variant="caption" color={c.muted}>
               {focusIndex === data.length - 1 ? 'Today, live' : formatDay(focus.day)}
             </Txt>
             <Txt variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
-              {formatCoins(focus.revenue)}
+              {formatMoney(focus.revenue)}
             </Txt>
-            <Txt variant="caption" color={colors.muted}>
-              {formatCompact(focus.sales)} sales · {focus.draws} draws
+            <Txt variant="caption" color={c.muted}>
+              {formatMoneyCompact(focus.sales)} sales · {focus.draws} draws
             </Txt>
           </View>
         ) : null}
@@ -118,8 +122,8 @@ function RevenueChart({
       <View style={styles.plot}>
         <View style={styles.yAxis}>
           {ticks.map((t) => (
-            <Txt key={t} variant="label" color={colors.muted} style={styles.yLabel}>
-              {formatCompact(t)}
+            <Txt key={t} variant="label" color={c.muted} style={styles.yLabel}>
+              {formatMoneyCompact(t)}
             </Txt>
           ))}
         </View>
@@ -138,7 +142,7 @@ function RevenueChart({
             return (
               <Tap
                 key={d.day}
-                accessibilityLabel={`${isToday ? 'Today' : formatDay(d.day)}: ${formatCoins(d.revenue)} revenue`}
+                accessibilityLabel={`${isToday ? 'Today' : formatDay(d.day)}: ${formatMoney(d.revenue)} revenue`}
                 onPress={() => setSelected(i === selected ? null : i)}
                 scaleTo={1}
                 style={styles.barHit}
@@ -148,7 +152,7 @@ function RevenueChart({
                     styles.bar,
                     {
                       height: h,
-                      backgroundColor: isToday ? colors.lime : colors.white,
+                      backgroundColor: isToday ? fixed.lime : c.text,
                       opacity: isFocus || selected == null ? 1 : 0.45,
                     },
                   ]}
@@ -159,10 +163,10 @@ function RevenueChart({
         </View>
       </View>
       <View style={styles.xAxis}>
-        <Txt variant="label" color={colors.muted}>
+        <Txt variant="label" color={c.muted}>
           {data[0] ? formatDay(data[0].day) : ''}
         </Txt>
-        <Txt variant="label" color={colors.muted}>
+        <Txt variant="label" color={c.muted}>
           Today
         </Txt>
       </View>
@@ -178,6 +182,8 @@ function niceStep(max: number) {
 }
 
 function Split({ sellerFees, buyerFees }: { sellerFees: number; buyerFees: number }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   const total = Math.max(1, sellerFees + buyerFees);
   const a = sellerFees / total;
   return (
@@ -193,7 +199,7 @@ function Split({ sellerFees, buyerFees }: { sellerFees: number; buyerFees: numbe
             styles.splitSeg,
             {
               flex: a,
-              backgroundColor: colors.lime,
+              backgroundColor: fixed.lime,
               borderTopLeftRadius: 6,
               borderBottomLeftRadius: 6,
             },
@@ -205,7 +211,7 @@ function Split({ sellerFees, buyerFees }: { sellerFees: number; buyerFees: numbe
             styles.splitSeg,
             {
               flex: 1 - a,
-              backgroundColor: colors.white,
+              backgroundColor: c.text,
               borderTopRightRadius: 6,
               borderBottomRightRadius: 6,
             },
@@ -214,24 +220,24 @@ function Split({ sellerFees, buyerFees }: { sellerFees: number; buyerFees: numbe
       </View>
       <View style={styles.legend}>
         <View style={styles.legendItem}>
-          <View style={[styles.swatch, { backgroundColor: colors.lime }]} />
+          <View style={[styles.swatch, { backgroundColor: fixed.lime }]} />
           <View>
-            <Txt variant="caption" color={colors.muted}>
+            <Txt variant="caption" color={c.muted}>
               Seller fees · {Math.round(economics.sellerRate * 1000) / 10}%
             </Txt>
             <Txt variant="bodyStrong">
-              {formatCoins(sellerFees)} · {Math.round(a * 100)}%
+              {formatMoney(sellerFees)} · {Math.round(a * 100)}%
             </Txt>
           </View>
         </View>
         <View style={styles.legendItem}>
-          <View style={[styles.swatch, { backgroundColor: colors.white }]} />
+          <View style={[styles.swatch, { backgroundColor: c.text }]} />
           <View>
-            <Txt variant="caption" color={colors.muted}>
+            <Txt variant="caption" color={c.muted}>
               Buyer fees · {Math.round(economics.buyerRate * 1000) / 10}%
             </Txt>
             <Txt variant="bodyStrong">
-              {formatCoins(buyerFees)} · {Math.round((1 - a) * 100)}%
+              {formatMoney(buyerFees)} · {Math.round((1 - a) * 100)}%
             </Txt>
           </View>
         </View>
@@ -240,19 +246,21 @@ function Split({ sellerFees, buyerFees }: { sellerFees: number; buyerFees: numbe
   );
 }
 
-function CreatorRow({ c, now, reviewed }: { c: Creator; now: number; reviewed?: boolean }) {
+function CreatorRow({ cr, now, reviewed }: { cr: Creator; now: number; reviewed?: boolean }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   const [busy, setBusy] = useState<'approve' | 'reject' | null>(null);
   const act = async (status: Creator['status']) => {
     setBusy(status === 'approved' ? 'approve' : 'reject');
-    await services.admin.setCreatorStatus(c.id, status);
+    await services.admin.setCreatorStatus(cr.id, status);
     setBusy(null);
     haptics.success();
     toast(
       status === 'approved'
-        ? `${c.name} approved`
+        ? `${cr.name} approved`
         : status === 'rejected'
-          ? `${c.name} declined`
-          : `${c.name} moved back to review`,
+          ? `${cr.name} declined`
+          : `${cr.name} moved back to review`,
       {
         body:
           status === 'approved'
@@ -272,45 +280,45 @@ function CreatorRow({ c, now, reviewed }: { c: Creator; now: number; reviewed?: 
       style={styles.creator}
     >
       <View style={styles.creatorTop}>
-        <Avatar name={c.name} size={44} />
+        <Avatar name={cr.name} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant="subheading" numberOfLines={1}>
-            {c.name}
+            {cr.name}
           </Txt>
-          <Txt variant="caption" color={colors.muted} numberOfLines={1}>
-            @{c.handle} · {c.city} · {c.categories.map(categoryLabel).join(', ')}
+          <Txt variant="caption" color={c.muted} numberOfLines={1}>
+            @{cr.handle} · {cr.city} · {cr.categories.map(categoryLabel).join(', ')}
           </Txt>
         </View>
         {reviewed ? (
-          <View style={[styles.status, c.status === 'approved' && styles.statusOn]}>
-            {c.status === 'approved' ? (
-              <Check size={12} color={colors.black} strokeWidth={3} />
+          <View style={[styles.status, cr.status === 'approved' && styles.statusOn]}>
+            {cr.status === 'approved' ? (
+              <Check size={12} color={c.inverse} strokeWidth={3} />
             ) : (
-              <X size={12} color={colors.text} strokeWidth={3} />
+              <X size={12} color={c.text} strokeWidth={3} />
             )}
-            <Txt variant="label" color={c.status === 'approved' ? colors.black : colors.text}>
-              {c.status === 'approved' ? 'APPROVED' : 'DECLINED'}
+            <Txt variant="label" color={cr.status === 'approved' ? c.inverse : c.text}>
+              {cr.status === 'approved' ? 'APPROVED' : 'DECLINED'}
             </Txt>
           </View>
         ) : (
-          <Txt variant="caption" color={colors.muted}>
-            {formatAgo(now - (c.appliedAt ?? now))}
+          <Txt variant="caption" color={c.muted}>
+            {formatAgo(now - (cr.appliedAt ?? now))}
           </Txt>
         )}
       </View>
       {!reviewed ? (
         <>
-          <Txt variant="caption" color={colors.text}>
-            {c.bio}
+          <Txt variant="caption" color={c.text}>
+            {cr.bio}
           </Txt>
           <View style={styles.checks}>
             <View style={styles.checkItem}>
-              <BadgeCheck size={14} color={colors.text} />
+              <BadgeCheck size={14} color={c.text} />
               <Txt variant="caption">ID checked</Txt>
             </View>
             <View style={styles.checkItem}>
-              <UserCheck size={14} color={colors.text} />
-              <Txt variant="caption">{formatCount(c.followers)} followers</Txt>
+              <UserCheck size={14} color={c.text} />
+              <Txt variant="caption">{formatCount(cr.followers)} followers</Txt>
             </View>
           </View>
           <View style={styles.actions}>
@@ -334,11 +342,11 @@ function CreatorRow({ c, now, reviewed }: { c: Creator; now: number; reviewed?: 
         </>
       ) : (
         <Tap
-          accessibilityLabel={`Undo decision for ${c.name}`}
+          accessibilityLabel={`Undo decision for ${cr.name}`}
           onPress={() => act('pending')}
           style={styles.undo}
         >
-          <Txt variant="caption" color={colors.muted}>
+          <Txt variant="caption" color={c.muted}>
             Undo
           </Txt>
         </Tap>
@@ -348,6 +356,8 @@ function CreatorRow({ c, now, reviewed }: { c: Creator; now: number; reviewed?: 
 }
 
 export default function Admin() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const p = usePlatform();
 
@@ -383,24 +393,23 @@ export default function Admin() {
       >
         <Animated.View entering={FadeInDown.duration(280)} style={styles.hero}>
           <View style={styles.row6}>
-            <Lock size={13} color={colors.muted} />
-            <Txt variant="label" color={colors.muted}>
+            <Lock size={13} color={c.muted} />
+            <Txt variant="label" color={c.muted}>
               PLATFORM REVENUE · 30 DAYS
             </Txt>
           </View>
           <View style={styles.heroValue}>
-            <CoinGlyph size={30} />
             <Txt style={styles.heroNum} numberOfLines={1} adjustsFontSizeToFit>
-              {formatCoins(p.revenue)}
+              {formatMoney(p.revenue)}
             </Txt>
           </View>
           <View style={styles.row6}>
             <View style={styles.growth}>
-              <Txt variant="caption" color={colors.black} style={{ fontFamily: fonts.bold }}>
+              <Txt variant="caption" color={c.inverse} style={{ fontFamily: fonts.bold }}>
                 {growth >= 0 ? '▲' : '▼'} {Math.abs(Math.round(growth * 100))}%
               </Txt>
             </View>
-            <Txt variant="caption" color={colors.muted}>
+            <Txt variant="caption" color={c.muted}>
               last 7 days vs the 7 before
             </Txt>
           </View>
@@ -410,7 +419,7 @@ export default function Admin() {
           <Kpi
             icon={Ticket}
             label="Ticket sales"
-            value={formatCompact(p.ticketSales)}
+            value={formatMoneyCompact(p.ticketSales)}
             sub={`Take rate ${(takeRate * 100).toFixed(1)}%`}
           />
           <Kpi
@@ -428,8 +437,8 @@ export default function Admin() {
           <Kpi
             icon={Lock}
             label="Held until delivery"
-            value={formatCompact(p.held)}
-            sub={`${formatCompact(p.paidToSellers)} paid to sellers`}
+            value={formatMoneyCompact(p.held)}
+            sub={`${formatMoneyCompact(p.paidToSellers)} paid to sellers`}
           />
         </View>
 
@@ -439,7 +448,7 @@ export default function Admin() {
         <View style={styles.chartCard}>
           <View style={styles.speedHead}>
             <View style={styles.row6}>
-              <Gauge size={18} color={colors.text} />
+              <Gauge size={18} color={c.text} />
               <Txt variant="subheading">Simulator speed</Txt>
             </View>
             <Txt variant="heading" style={{ fontVariant: ['tabular-nums'] }}>
@@ -455,12 +464,12 @@ export default function Admin() {
           />
           <View style={styles.speedLabels}>
             {SPEEDS.map((s) => (
-              <Txt key={s} variant="label" color={s === p.speed ? colors.text : colors.muted}>
+              <Txt key={s} variant="label" color={s === p.speed ? c.text : c.muted}>
                 {s}×
               </Txt>
             ))}
           </View>
-          <Txt variant="caption" color={colors.muted}>
+          <Txt variant="caption" color={c.muted}>
             Speeds up buyers, chat and deliveries for live demos. The draw animation always runs in
             real time.
           </Txt>
@@ -470,7 +479,7 @@ export default function Admin() {
           <Txt variant="heading">Creators to review</Txt>
           {p.pending.length ? (
             <View style={styles.countPill}>
-              <Txt variant="label" color={colors.onPink}>
+              <Txt variant="label" color={fixed.black}>
                 {p.pending.length}
               </Txt>
             </View>
@@ -484,22 +493,22 @@ export default function Admin() {
           />
         ) : null}
         {p.pending.map((c) => (
-          <CreatorRow key={c.id} c={c} now={p.now} />
+          <CreatorRow key={c.id} cr={c} now={p.now} />
         ))}
         {p.reviewed.length > 0 ? (
           <>
-            <Txt variant="subheading" color={colors.muted} style={{ marginTop: space(1) }}>
+            <Txt variant="subheading" color={c.muted} style={{ marginTop: space(1) }}>
               Reviewed
             </Txt>
             {p.reviewed.map((c) => (
-              <CreatorRow key={c.id} c={c} now={p.now} reviewed />
+              <CreatorRow key={c.id} cr={c} now={p.now} reviewed />
             ))}
           </>
         ) : null}
 
         <Tap accessibilityLabel="Reset the demo" onPress={reset} style={styles.reset}>
-          <RotateCcw size={14} color={colors.muted} />
-          <Txt variant="caption" color={colors.muted}>
+          <RotateCcw size={14} color={c.muted} />
+          <Txt variant="caption" color={c.muted}>
             Reset demo
           </Txt>
         </Tap>
@@ -508,16 +517,16 @@ export default function Admin() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: space(2), gap: space(1.5) },
   row6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hero: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2.5),
     gap: space(1),
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: c.border,
   },
   heroValue: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
   heroNum: {
@@ -525,12 +534,12 @@ const styles = StyleSheet.create({
     fontSize: 48,
     lineHeight: 54,
     letterSpacing: -1.5,
-    color: colors.text,
+    color: c.text,
     fontVariant: ['tabular-nums'],
     flexShrink: 1,
   },
   growth: {
-    backgroundColor: colors.lime,
+    backgroundColor: fixed.lime,
     borderRadius: radius.pill,
     paddingHorizontal: 8,
     paddingVertical: 2,
@@ -539,7 +548,7 @@ const styles = StyleSheet.create({
   kpi: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2),
     gap: 4,
@@ -547,7 +556,7 @@ const styles = StyleSheet.create({
   },
   kpiHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chartCard: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2),
     gap: space(1.5),
@@ -555,7 +564,7 @@ const styles = StyleSheet.create({
   chartHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space(1) },
   tooltip: {
     alignItems: 'flex-end',
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     borderRadius: radius.sm,
     paddingHorizontal: space(1.25),
     paddingVertical: space(0.75),
@@ -569,7 +578,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.borderStrong,
+    backgroundColor: c.borderStrong,
   },
   barHit: { flex: 1, height: '100%', justifyContent: 'flex-end' },
   bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4, width: '100%' },
@@ -583,7 +592,7 @@ const styles = StyleSheet.create({
   speedLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -space(1) },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: space(1), marginTop: space(1.5) },
   countPill: {
-    backgroundColor: colors.pink,
+    backgroundColor: fixed.pink,
     borderRadius: radius.pill,
     minWidth: 22,
     height: 22,
@@ -592,7 +601,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   creator: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2),
     gap: space(1.25),
@@ -607,11 +616,11 @@ const styles = StyleSheet.create({
     gap: 4,
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.borderStrong,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  statusOn: { backgroundColor: colors.white, borderColor: colors.white },
+  statusOn: { backgroundColor: c.text, borderColor: c.text },
   undo: { alignSelf: 'flex-start', height: 32, justifyContent: 'center' },
   reset: {
     flexDirection: 'row',
@@ -621,4 +630,4 @@ const styles = StyleSheet.create({
     height: 48,
     marginTop: space(2),
   },
-});
+}));

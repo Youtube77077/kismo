@@ -36,7 +36,7 @@ export function SimulatorDriver() {
         for (const e of events) {
           const draw = snap.draws[e.drawId];
           if (!draw) continue;
-          const focused = useApp.getState().world.focusedDrawId === e.drawId;
+          const focused = useApp.getState().world.focusedId === (draw.showId ?? draw.id);
           const mineAsBuyer = draw.holders.some((h) => h.buyer === ME);
           if (e.type === 'winner' && e.winner === ME && !focused) {
             haptics.success();

@@ -1,7 +1,9 @@
 import type { Entry } from '@/lib/ledger';
 import type { Cents } from '@/lib/money';
 
-export type Category = 'sneakers' | 'watches' | 'cards' | 'fashion' | 'tech';
+import type { CategoryId } from '@/data/categories';
+
+export type Category = CategoryId;
 
 export type ArtKey =
   | 'watch-diver'
@@ -17,7 +19,19 @@ export type ArtKey =
   | 'jacket'
   | 'headphones'
   | 'camera'
-  | 'console';
+  | 'console'
+  | 'lamp'
+  | 'perfume'
+  | 'skateboard'
+  | 'figure'
+  | 'vinyl'
+  | 'print'
+  | 'ring'
+  | 'sunglasses'
+  | 'guitar'
+  | 'comic'
+  | 'chair'
+  | 'jersey';
 
 export type ImageRef = { kind: 'art'; art: ArtKey } | { kind: 'uri'; uri: string };
 
@@ -38,11 +52,15 @@ export type Creator = {
   joinedAt: number;
   appliedAt?: number;
   pastDraws: number;
+  linked: string[];
 };
 
-export type DrawStatus = 'scheduled' | 'live' | 'closing' | 'drawing' | 'complete' | 'refunded';
+export type DrawStatus =
+  'scheduled' | 'queued' | 'live' | 'closing' | 'drawing' | 'complete' | 'refunded';
 
 export type DeliveryStage = 'shipping' | 'delivered' | 'paid';
+
+export type SaleTimer = { kind: 'quiet' | 'fixed'; seconds: number };
 
 export type Holder = { buyer: string; first: number; count: number; at: number };
 
@@ -50,19 +68,38 @@ export type Item = {
   title: string;
   detail: string;
   category: Category;
+  sub: string;
   value: Cents;
   images: ImageRef[];
+};
+
+export type ShowStatus = 'scheduled' | 'live' | 'ended';
+
+export type Show = {
+  id: string;
+  creatorId: string;
+  title: string;
+  status: ShowStatus;
+  startsAt: number;
+  endedAt?: number;
+  advanceAt?: number;
+  viewers: number;
+  heat: number;
+  drawIds: string[];
 };
 
 export type Draw = {
   id: string;
   creatorId: string;
+  showId: string | null;
   item: Item;
   ticketPrice: Cents;
   totalTickets: number;
   ticketsSold: number;
   minTickets: number | null;
   ifNotSoldOut: 'refund' | 'run';
+  timer: SaleTimer | null;
+  lastSaleAt?: number;
   createdAt: number;
   startsAt: number;
   endsAt: number;
@@ -89,7 +126,7 @@ export type ChatKind = 'chat' | 'purchase' | 'host' | 'system';
 
 export type ChatMessage = {
   id: string;
-  drawId: string;
+  roomId: string;
   user: string;
   text: string;
   ts: number;
@@ -103,12 +140,14 @@ export type World = {
   now: number;
   speed: number;
   draws: Record<string, Draw>;
+  shows: Record<string, Show>;
   creators: Record<string, Creator>;
   ledger: Entry[];
   chat: Record<string, ChatMessage[]>;
   dayStats: DayStat[];
-  focusedDrawId: string | null;
+  focusedId: string | null;
   nextTemplate: number;
+  nextShowCreator: number;
   completedLive: number;
 };
 
@@ -118,6 +157,7 @@ export type SimEvent =
   | { type: 'winner'; drawId: string; winner: string; ticket: number }
   | { type: 'refunded'; drawId: string }
   | { type: 'delivery'; drawId: string; stage: DeliveryStage }
-  | { type: 'live'; drawId: string };
+  | { type: 'live'; drawId: string }
+  | { type: 'next-item'; drawId: string; showId: string };
 
 export const ME = 'me';

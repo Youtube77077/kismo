@@ -1,10 +1,8 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors } from '@/theme';
+import { useTheme } from '@/theme';
 
 import { Txt } from './Txt';
-
-const tones = ['#2A2A2A', '#303030', '#262626', '#363636', '#2D2D2D'];
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -16,15 +14,21 @@ export function initials(name: string): string {
 }
 
 export function Avatar({ name, size = 40, ring }: { name: string; size?: number; ring?: boolean }) {
-  const tone = tones[name.length % tones.length];
+  const { c } = useTheme();
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       style={[
-        styles.base,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: tone },
-        ring && { borderWidth: 2, borderColor: colors.text },
+        {
+          width: size,
+          height: size,
+          borderRadius: size / 2,
+          backgroundColor: c.surfaceHigh,
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+        ring && { borderWidth: 2, borderColor: c.text },
       ]}
     >
       <Txt variant="subheading" style={{ fontSize: size * 0.38, lineHeight: size * 0.46 }}>
@@ -33,7 +37,3 @@ export function Avatar({ name, size = 40, ring }: { name: string; size?: number;
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  base: { alignItems: 'center', justifyContent: 'center' },
-});

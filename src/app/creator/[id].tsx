@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
-import { DrawCard } from '@/components/DrawCard';
+import { ListingRow } from '@/components/Cards';
 import { ItemImage } from '@/components/ItemImage';
 import { Screen, TopBar } from '@/components/Screen';
 import { EmptyState, ErrorState } from '@/components/StateViews';
@@ -21,13 +21,15 @@ import { formatAgo } from '@/lib/time';
 import { services, useDraws, useUser } from '@/services';
 import { DAY, MINUTE } from '@/sim/engine';
 import { ME } from '@/sim/types';
-import { colors, radius, space } from '@/theme';
+import { makeStyles, radius, space, useTheme } from '@/theme';
 
 function Stat({ value, label }: { value: string; label: string }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   return (
     <View style={styles.stat}>
       <Txt variant="heading">{value}</Txt>
-      <Txt variant="caption" color={colors.muted}>
+      <Txt variant="caption" color={c.muted}>
         {label}
       </Txt>
     </View>
@@ -35,6 +37,8 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 export default function CreatorProfile() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { creators, draws, now } = useDraws();
@@ -105,7 +109,7 @@ export default function CreatorProfile() {
             {creator?.verified ? (
               <BadgeCheck
                 size={22}
-                color={colors.text}
+                color={c.text}
                 strokeWidth={2.2}
                 accessibilityLabel="Verified"
               />
@@ -114,24 +118,24 @@ export default function CreatorProfile() {
           <View style={styles.metaRow}>
             {creator?.city ? (
               <View style={styles.meta}>
-                <MapPin size={14} color={colors.muted} />
-                <Txt variant="caption" color={colors.muted}>
+                <MapPin size={14} color={c.muted} />
+                <Txt variant="caption" color={c.muted}>
                   {creator.city}
                 </Txt>
               </View>
             ) : null}
             <View style={styles.meta}>
-              <CalendarDays size={14} color={colors.muted} />
-              <Txt variant="caption" color={colors.muted}>
+              <CalendarDays size={14} color={c.muted} />
+              <Txt variant="caption" color={c.muted}>
                 Joined {formatAgo(now - (creator?.joinedAt ?? now))}
               </Txt>
             </View>
           </View>
-          <Txt align="center" color={colors.text} style={styles.bio}>
+          <Txt align="center" color={c.text} style={styles.bio}>
             {creator?.bio ?? 'New on Kismo.'}
           </Txt>
           {creator?.categories?.length ? (
-            <Txt variant="caption" color={colors.muted}>
+            <Txt variant="caption" color={c.muted}>
               {creator.categories.map(categoryLabel).join(' · ')}
             </Txt>
           ) : null}
@@ -152,7 +156,7 @@ export default function CreatorProfile() {
         </View>
 
         {isMe ? (
-          <Button label="Start a draw" icon={Radio} onPress={() => router.push('/create')} />
+          <Button label="Start selling" icon={Radio} onPress={() => router.push('/create')} />
         ) : (
           <Button
             label={following ? 'Following' : 'Follow'}
@@ -175,7 +179,18 @@ export default function CreatorProfile() {
           <View style={styles.section}>
             <Txt variant="heading">Live and upcoming</Txt>
             {active.map((d) => (
-              <DrawCard key={d.id} draw={d} creator={creator} />
+              <ListingRow
+                key={d.id}
+                draw={d}
+                creator={creator}
+                right={
+                  d.status === 'live' ? (
+                    <Txt variant="label" tone="pink">
+                      LIVE
+                    </Txt>
+                  ) : null
+                }
+              />
             ))}
           </View>
         ) : null}
@@ -185,13 +200,13 @@ export default function CreatorProfile() {
           {finished.length === 0 && history.length === 0 ? (
             <EmptyState
               icon={Trophy}
-              title={isMe ? 'No draws yet' : 'Nothing here yet'}
+              title={isMe ? 'Nothing sold yet' : 'Nothing here yet'}
               body={
                 isMe
                   ? 'Your finished draws will show up here.'
                   : 'Their finished draws will show up here.'
               }
-              action={isMe ? 'Start your first draw' : undefined}
+              action={isMe ? 'Start selling' : undefined}
               onAction={isMe ? () => router.push('/create') : undefined}
             />
           ) : null}
@@ -202,7 +217,7 @@ export default function CreatorProfile() {
                 <Txt variant="subheading" numberOfLines={1}>
                   {d.item.title}
                 </Txt>
-                <Txt variant="caption" color={colors.muted}>
+                <Txt variant="caption" color={c.muted}>
                   {d.status === 'refunded'
                     ? 'Refunded'
                     : `${d.ticketsSold} tickets · ticket #${d.winningTicket} won`}{' '}
@@ -218,11 +233,11 @@ export default function CreatorProfile() {
                 <Txt variant="subheading" numberOfLines={1}>
                   {h.title}
                 </Txt>
-                <Txt variant="caption" color={colors.muted} numberOfLines={1}>
+                <Txt variant="caption" color={c.muted} numberOfLines={1}>
                   Sold out in {h.minutes} min · ticket #{h.winner} won · {formatAgo(now - h.at)}
                 </Txt>
               </View>
-              <Star size={14} color={colors.text} fill={colors.text} />
+              <Star size={14} color={c.text} fill={c.text} />
             </View>
           ))}
         </View>
@@ -231,7 +246,7 @@ export default function CreatorProfile() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: space(2), gap: space(2.5) },
   head: { alignItems: 'center', gap: space(1) },
   nameRow: {
@@ -246,20 +261,20 @@ const styles = StyleSheet.create({
   bio: { maxWidth: 340 },
   stats: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     paddingVertical: space(2),
   },
   stat: { flex: 1, alignItems: 'center', gap: 2 },
-  statDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.borderStrong },
+  statDivider: { width: StyleSheet.hairlineWidth, backgroundColor: c.borderStrong },
   section: { gap: space(1.5) },
   past: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1.5),
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(1.25),
   },
   pastThumb: { width: 56, height: 56, borderRadius: radius.sm },
-});
+}));

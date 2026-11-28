@@ -1,5 +1,5 @@
 import { BellRing, Coffee, Gauge, LifeBuoy, PauseCircle } from 'lucide-react-native';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Chip } from '@/components/Chip';
@@ -7,13 +7,11 @@ import { DemoBadge } from '@/components/DemoBadge';
 import { Screen, TopBar } from '@/components/Screen';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
-import { formatCoins } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
 import { formatClock } from '@/lib/time';
 import { services, useDraws, useUser, useWallet } from '@/services';
 import type { SaferPlay } from '@/store/user';
-import { colors, radius, space } from '@/theme';
-
-const webThumb = { activeThumbColor: colors.black } as object;
+import { makeStyles, radius, space, useTheme } from '@/theme';
 
 const LIMITS: (number | null)[] = [null, 2_000, 5_000, 10_000, 25_000];
 const BREAKS = [
@@ -33,15 +31,17 @@ function Card({
   body: string;
   children: React.ReactNode;
 }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   return (
     <View style={styles.card}>
       <View style={styles.cardHead}>
         <View style={styles.icon}>
-          <Icon size={20} color={colors.text} strokeWidth={1.9} />
+          <Icon size={20} color={c.text} strokeWidth={1.9} />
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant="subheading">{title}</Txt>
-          <Txt variant="caption" color={colors.muted}>
+          <Txt variant="caption" color={c.muted}>
             {body}
           </Txt>
         </View>
@@ -52,6 +52,8 @@ function Card({
 }
 
 export default function SaferPlayScreen() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const user = useUser();
   const { spentToday } = useWallet();
@@ -67,14 +69,14 @@ export default function SaferPlayScreen() {
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >
-        <Txt color={colors.muted}>Stay in control. Changes apply straight away.</Txt>
+        <Txt color={c.muted}>Stay in control. Changes apply straight away.</Txt>
 
         <Card
           icon={Gauge}
           title="Daily spending limit"
           body={
             sp.dailyLimit
-              ? `${formatCoins(Math.max(0, sp.dailyLimit - spentToday))} of ${formatCoins(sp.dailyLimit)} left today`
+              ? `${formatMoney(Math.max(0, sp.dailyLimit - spentToday))} of ${formatMoney(sp.dailyLimit)} left today`
               : 'No limit set'
           }
         >
@@ -82,11 +84,11 @@ export default function SaferPlayScreen() {
             {LIMITS.map((l) => (
               <Chip
                 key={String(l)}
-                label={l == null ? 'No limit' : formatCoins(l)}
+                label={l == null ? 'No limit' : formatMoney(l)}
                 selected={sp.dailyLimit === l}
                 onPress={() => {
                   set({ dailyLimit: l });
-                  toast(l == null ? 'Limit removed' : `Daily limit set to ${formatCoins(l)}`);
+                  toast(l == null ? 'Limit removed' : `Daily limit set to ${formatMoney(l)}`);
                 }}
               />
             ))}
@@ -130,9 +132,9 @@ export default function SaferPlayScreen() {
             <Switch
               value={sp.selfExcluded}
               onValueChange={(v) => set({ selfExcluded: v })}
-              trackColor={{ false: colors.surfaceHigh, true: colors.white }}
-              thumbColor={sp.selfExcluded ? colors.black : colors.muted}
-              {...webThumb}
+              trackColor={{ false: c.surfaceHigh, true: c.text }}
+              thumbColor={sp.selfExcluded ? c.inverse : c.muted}
+              {...({ activeThumbColor: c.inverse } as object)}
               accessibilityLabel="Pause my account"
             />
           </View>
@@ -148,16 +150,16 @@ export default function SaferPlayScreen() {
             <Switch
               value={sp.reminders}
               onValueChange={(v) => set({ reminders: v })}
-              trackColor={{ false: colors.surfaceHigh, true: colors.white }}
-              thumbColor={sp.reminders ? colors.black : colors.muted}
-              {...webThumb}
+              trackColor={{ false: c.surfaceHigh, true: c.text }}
+              thumbColor={sp.reminders ? c.inverse : c.muted}
+              {...({ activeThumbColor: c.inverse } as object)}
               accessibilityLabel="Time reminders"
             />
           </View>
         </Card>
 
         <View style={styles.help}>
-          <LifeBuoy size={18} color={colors.text} />
+          <LifeBuoy size={18} color={c.text} />
           <Txt variant="caption" style={{ flex: 1 }}>
             Need to talk to someone? The real app links to free, confidential support in your
             country.
@@ -168,10 +170,10 @@ export default function SaferPlayScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: space(2), gap: space(1.5) },
   card: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2),
     gap: space(1.5),
@@ -181,7 +183,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: c.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -192,9 +194,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space(1.5),
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.borderStrong,
     borderRadius: radius.lg,
     padding: space(2),
     marginTop: space(1),
   },
-});
+}));

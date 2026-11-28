@@ -1,4 +1,4 @@
-import { colors } from '@/theme';
+import { palettes } from '@/theme/palette';
 
 function luminance(hex: string) {
   const v = hex.replace('#', '');
@@ -14,20 +14,28 @@ function ratio(a: string, b: string) {
   return (x! + 0.05) / (y! + 0.05);
 }
 
-describe('brand contrast (WCAG AA)', () => {
+describe.each(['dark', 'light'] as const)('%s theme contrast (WCAG AA)', (scheme) => {
+  const c = palettes[scheme];
   const pairs: [string, string, string][] = [
-    ['text on bg', colors.text, colors.bg],
-    ['text on surface', colors.text, colors.surface],
-    ['text on raised surface', colors.text, colors.surfaceHigh],
-    ['muted on bg', colors.muted, colors.bg],
-    ['muted on surface', colors.muted, colors.surface],
-    ['black on lime', colors.onLime, colors.lime],
-    ['black on pink', colors.onPink, colors.pink],
-    ['lime on bg', colors.lime, colors.bg],
-    ['pink on bg', colors.pink, colors.bg],
-    ['pink on surface', colors.pink, colors.surface],
+    ['text on bg', c.text, c.bg],
+    ['text on surface', c.text, c.surface],
+    ['text on raised surface', c.text, c.surfaceHigh],
+    ['muted on bg', c.muted, c.bg],
+    ['muted on surface', c.muted, c.surface],
+    ['black on lime', c.onLime, c.lime],
+    ['black on pink', c.onPink, c.pink],
+    ['pink text on bg', c.pinkText, c.bg],
+    ['pink text on surface', c.pinkText, c.surface],
+    ['inverse on text', c.inverse, c.text],
   ];
   it.each(pairs)('%s passes 4.5:1', (_label, fg, bg) => {
     expect(ratio(fg, bg)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('timer colours on media', () => {
+  it('urgent red and white both read on the dark scrim', () => {
+    expect(ratio('#FF3B3B', '#0B0B0B')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('#FFFFFF', '#0B0B0B')).toBeGreaterThanOrEqual(4.5);
   });
 });

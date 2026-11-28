@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, space } from '@/theme';
+import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
 import { Tap } from './Tap';
 import { Txt } from './Txt';
@@ -35,8 +35,9 @@ export function Button({
   accessibilityHint,
   testID,
 }: Props) {
-  const fg =
-    variant === 'primary' ? colors.onLime : variant === 'inverse' ? colors.black : colors.text;
+  const { c } = useTheme();
+  const s = useStyles();
+  const fg = variant === 'primary' ? c.onLime : variant === 'inverse' ? c.inverse : c.text;
   const height = size === 'lg' ? 56 : size === 'md' ? 48 : 40;
   return (
     <Tap
@@ -47,23 +48,26 @@ export function Button({
       onPress={loading || disabled ? undefined : onPress}
       haptic={variant === 'primary' ? 'light' : 'tap'}
       style={[
-        styles.base,
+        s.base,
         { height, borderRadius: size === 'sm' ? radius.sm : radius.md },
-        variant === 'primary' && styles.primary,
-        variant === 'secondary' && styles.secondary,
-        variant === 'inverse' && styles.inverse,
-        variant === 'ghost' && styles.ghost,
-        disabled && styles.disabled,
+        variant === 'primary' && s.primary,
+        variant === 'secondary' && s.secondary,
+        variant === 'inverse' && s.inverse,
+        disabled && s.disabled,
         style,
       ]}
     >
-      <View style={styles.row}>
+      <View style={s.row}>
         {loading ? (
           <ActivityIndicator color={fg} />
         ) : Icon ? (
           <Icon color={fg} size={size === 'sm' ? 16 : 20} strokeWidth={2.4} />
         ) : null}
-        <Txt variant={size === 'sm' ? 'caption' : 'subheading'} color={fg} style={styles.label}>
+        <Txt
+          variant={size === 'sm' ? 'caption' : 'subheading'}
+          color={fg}
+          style={{ fontFamily: fonts.bold }}
+        >
           {loading && loadingLabel ? loadingLabel : label}
         </Txt>
       </View>
@@ -71,13 +75,11 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   base: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: space(2) },
   row: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
-  primary: { backgroundColor: colors.lime },
-  secondary: { borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: 'transparent' },
-  inverse: { backgroundColor: colors.white },
-  ghost: { backgroundColor: 'transparent' },
+  primary: { backgroundColor: c.lime },
+  secondary: { borderWidth: 1.5, borderColor: c.borderStrong, backgroundColor: 'transparent' },
+  inverse: { backgroundColor: c.text },
   disabled: { opacity: 0.4 },
-  label: { fontFamily: 'SpaceGrotesk_700Bold' },
-});
+}));

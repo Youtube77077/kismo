@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Copy, Hourglass, ShieldCheck, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,7 +16,7 @@ import { verifyDraw, type Verification } from '@/lib/fair';
 import { haptics } from '@/lib/haptics';
 import { formatClock } from '@/lib/time';
 import { useDraws } from '@/services';
-import { colors, fonts, radius, space } from '@/theme';
+import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
 function Mono({
   label,
@@ -27,10 +27,12 @@ function Mono({
   value: string;
   copyable?: boolean;
 }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   return (
     <View style={styles.mono}>
       <View style={styles.monoHead}>
-        <Txt variant="label" color={colors.muted}>
+        <Txt variant="label" color={c.muted}>
           {label.toUpperCase()}
         </Txt>
         {copyable ? (
@@ -43,7 +45,7 @@ function Mono({
             }}
             style={styles.copy}
           >
-            <Copy size={14} color={colors.muted} />
+            <Copy size={14} color={c.muted} />
           </Tap>
         ) : null}
       </View>
@@ -67,17 +69,19 @@ function Step({
   children?: React.ReactNode;
   done: boolean;
 }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   return (
     <Animated.View entering={FadeInDown.delay(n * 60).duration(260)} style={styles.step}>
       <View style={styles.stepHead}>
         <View style={[styles.num, done && styles.numDone]}>
-          <Txt variant="label" color={done ? colors.black : colors.text}>
+          <Txt variant="label" color={done ? c.inverse : c.text}>
             {n}
           </Txt>
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt variant="subheading">{title}</Txt>
-          <Txt variant="caption" color={colors.muted}>
+          <Txt variant="caption" color={c.muted}>
             {body}
           </Txt>
         </View>
@@ -88,18 +92,20 @@ function Step({
 }
 
 function ResultRow({ ok, label, detail }: { ok: boolean; label: string; detail: string }) {
+  const styles = useStyles();
+  const { c } = useTheme();
   return (
     <View style={styles.result}>
-      <View style={[styles.resultIcon, { backgroundColor: ok ? colors.lime : colors.pink }]}>
+      <View style={[styles.resultIcon, { backgroundColor: ok ? fixed.lime : fixed.pink }]}>
         {ok ? (
-          <Check size={16} color={colors.black} strokeWidth={3} />
+          <Check size={16} color={c.inverse} strokeWidth={3} />
         ) : (
-          <X size={16} color={colors.black} strokeWidth={3} />
+          <X size={16} color={c.inverse} strokeWidth={3} />
         )}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt variant="bodyStrong">{label}</Txt>
-        <Txt variant="caption" color={colors.muted} numberOfLines={1}>
+        <Txt variant="caption" color={c.muted} numberOfLines={1}>
           {detail}
         </Txt>
       </View>
@@ -108,6 +114,8 @@ function ResultRow({ ok, label, detail }: { ok: boolean; label: string; detail: 
 }
 
 export default function VerifyScreen() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { draws } = useDraws();
@@ -159,11 +167,11 @@ export default function VerifyScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >
         <View style={styles.intro}>
-          <ShieldCheck size={28} color={colors.text} />
+          <ShieldCheck size={28} color={c.text} />
           <Txt variant="heading" numberOfLines={2}>
             {draw.item.title}
           </Txt>
-          <Txt color={colors.muted}>
+          <Txt color={c.muted}>
             Nobody, not even Kismo, can change the winner once tickets go on sale. Here’s the proof.
           </Txt>
         </View>
@@ -191,8 +199,8 @@ export default function VerifyScreen() {
             <Mono label="Secret" value={draw.serverSeed} />
           ) : (
             <View style={styles.pending}>
-              <Hourglass size={16} color={colors.muted} />
-              <Txt variant="caption" color={colors.muted}>
+              <Hourglass size={16} color={c.muted} />
+              <Txt variant="caption" color={c.muted}>
                 Revealed when the draw ends
               </Txt>
             </View>
@@ -208,7 +216,7 @@ export default function VerifyScreen() {
           {revealed ? (
             <>
               <Mono label="Input" value={draw.publicInput!} />
-              <Txt variant="caption" color={colors.muted}>
+              <Txt variant="caption" color={c.muted}>
                 Closed at {formatClock(draw.closedAt ?? 0)} with {draw.ticketsSold} tickets sold
               </Txt>
             </>
@@ -223,7 +231,7 @@ export default function VerifyScreen() {
         >
           {revealed ? (
             <View style={styles.winner}>
-              <Txt variant="caption" color={colors.muted}>
+              <Txt variant="caption" color={c.muted}>
                 Announced
               </Txt>
               <Txt style={styles.winnerNum}>#{draw.winningTicket}</Txt>
@@ -238,15 +246,12 @@ export default function VerifyScreen() {
             accessibilityRole="alert"
           >
             <View
-              style={[
-                styles.bigCheck,
-                { backgroundColor: result.valid ? colors.lime : colors.pink },
-              ]}
+              style={[styles.bigCheck, { backgroundColor: result.valid ? fixed.lime : fixed.pink }]}
             >
               {result.valid ? (
-                <Check size={36} color={colors.black} strokeWidth={3} />
+                <Check size={36} color={c.inverse} strokeWidth={3} />
               ) : (
-                <X size={36} color={colors.black} strokeWidth={3} />
+                <X size={36} color={c.inverse} strokeWidth={3} />
               )}
             </View>
             <Txt variant="title" align="center">
@@ -276,7 +281,7 @@ export default function VerifyScreen() {
             testID="run-verify"
           />
         ) : (
-          <Txt variant="caption" color={colors.muted} align="center">
+          <Txt variant="caption" color={c.muted} align="center">
             Come back after the draw to check the winner.
           </Txt>
         )}
@@ -285,11 +290,11 @@ export default function VerifyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: space(2), gap: space(1.5) },
   intro: { gap: space(1), marginBottom: space(1) },
   step: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2),
     gap: space(1.5),
@@ -300,12 +305,12 @@ const styles = StyleSheet.create({
     height: 28,
     borderRadius: 14,
     borderWidth: 2,
-    borderColor: colors.borderStrong,
+    borderColor: c.borderStrong,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  numDone: { backgroundColor: colors.white, borderColor: colors.white },
-  mono: { backgroundColor: colors.bg, borderRadius: radius.sm, padding: space(1.5), gap: 6 },
+  numDone: { backgroundColor: c.text, borderColor: c.text },
+  mono: { backgroundColor: c.bg, borderRadius: radius.sm, padding: space(1.5), gap: 6 },
   monoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   copy: {
     width: 32,
@@ -319,7 +324,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1),
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     borderRadius: radius.sm,
     padding: space(1.5),
   },
@@ -327,7 +332,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: colors.bg,
+    backgroundColor: c.bg,
     borderRadius: radius.sm,
     padding: space(1.5),
   },
@@ -335,7 +340,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.bold,
     fontSize: 32,
     lineHeight: 36,
-    color: colors.text,
+    color: c.text,
     fontVariant: ['tabular-nums'],
   },
   verdict: {
@@ -345,8 +350,8 @@ const styles = StyleSheet.create({
     alignItems: 'stretch',
     borderWidth: 2,
   },
-  verdictOk: { backgroundColor: colors.surface, borderColor: colors.lime },
-  verdictBad: { backgroundColor: colors.surface, borderColor: colors.pink },
+  verdictOk: { backgroundColor: c.surface, borderColor: fixed.lime },
+  verdictBad: { backgroundColor: c.surface, borderColor: fixed.pink },
   bigCheck: {
     width: 64,
     height: 64,
@@ -363,4 +368,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

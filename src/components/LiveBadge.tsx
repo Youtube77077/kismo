@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useReducedMotion,
@@ -9,45 +9,44 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, radius } from '@/theme';
+import { formatCount } from '@/lib/money';
+import { fixed, radius } from '@/theme';
 
 import { Txt } from './Txt';
 
-export function LiveBadge({ size = 'md' }: { size?: 'sm' | 'md' }) {
+export function LiveBadge({ viewers, size = 'md' }: { viewers?: number; size?: 'sm' | 'md' }) {
   const reduce = useReducedMotion();
   const pulse = useSharedValue(1);
   useEffect(() => {
     if (reduce) return;
-    pulse.value = withRepeat(
-      withSequence(withTiming(0.25, { duration: 600 }), withTiming(1, { duration: 600 })),
-      -1,
+    pulse.set(
+      withRepeat(
+        withSequence(withTiming(0.25, { duration: 600 }), withTiming(1, { duration: 600 })),
+        -1,
+      ),
     );
   }, [pulse, reduce]);
   const dot = useAnimatedStyle(() => ({ opacity: pulse.value }));
   return (
     <View
       accessible
-      accessibilityLabel="Live now"
-      style={[styles.badge, size === 'sm' && styles.sm]}
+      accessibilityLabel={viewers != null ? `Live, ${viewers} watching` : 'Live now'}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: fixed.pink,
+        borderRadius: radius.pill,
+        paddingHorizontal: size === 'sm' ? 8 : 10,
+        paddingVertical: size === 'sm' ? 3 : 5,
+      }}
     >
-      <Animated.View style={[styles.dot, dot]} />
-      <Txt variant="label" color={colors.onPink}>
-        LIVE
+      <Animated.View
+        style={[{ width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.black }, dot]}
+      />
+      <Txt variant="label" color={fixed.black}>
+        LIVE{viewers != null ? ` · ${formatCount(viewers)}` : ''}
       </Txt>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.pink,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  sm: { paddingHorizontal: 8, paddingVertical: 3 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.onPink },
-});

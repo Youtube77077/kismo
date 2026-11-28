@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { AlertCircle } from 'lucide-react-native';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { colors, radius, space } from '@/theme';
+import { makeStyles, radius, space, useTheme } from '@/theme';
 
 import { Button } from './Button';
 import { Txt } from './Txt';
@@ -20,16 +20,18 @@ export function EmptyState({
   action?: string;
   onAction?: () => void;
 }) {
+  const { c } = useTheme();
+  const s = useStyles();
   return (
-    <View style={styles.box}>
-      <View style={styles.icon}>
-        <Icon color={colors.text} size={26} strokeWidth={1.8} />
+    <View style={s.box}>
+      <View style={s.icon}>
+        <Icon color={c.text} size={26} strokeWidth={1.8} />
       </View>
       <Txt variant="heading" align="center">
         {title}
       </Txt>
       {body ? (
-        <Txt color={colors.muted} align="center">
+        <Txt tone="muted" align="center">
           {body}
         </Txt>
       ) : null}
@@ -55,15 +57,17 @@ export function ErrorState({
   fix: string;
   onRetry?: () => void;
 }) {
+  const { c } = useTheme();
+  const s = useStyles();
   return (
-    <View style={styles.box} accessibilityRole="alert">
-      <View style={styles.icon}>
-        <AlertCircle color={colors.text} size={26} strokeWidth={1.8} />
+    <View style={s.box} accessibilityRole="alert">
+      <View style={s.icon}>
+        <AlertCircle color={c.text} size={26} strokeWidth={1.8} />
       </View>
       <Txt variant="heading" align="center">
         {title}
       </Txt>
-      <Txt color={colors.muted} align="center">
+      <Txt tone="muted" align="center">
         {fix}
       </Txt>
       {onRetry ? (
@@ -79,21 +83,21 @@ export function ErrorState({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   box: {
     alignItems: 'center',
     gap: space(1),
     padding: space(3),
     borderRadius: radius.lg,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
   },
   icon: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: c.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: space(1),
   },
-});
+}));

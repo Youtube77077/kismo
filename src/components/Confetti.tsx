@@ -10,9 +10,9 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { createRng } from '@/lib/rng';
-import { colors } from '@/theme';
+import { fixed } from '@/theme';
 
-const PALETTE = [colors.lime, colors.pink, colors.white, colors.lime, colors.pink];
+const PALETTE = [fixed.lime, fixed.pink, '#FFFFFF', fixed.lime, fixed.pink, fixed.black];
 
 type Piece = {
   x: number;

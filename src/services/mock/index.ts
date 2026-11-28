@@ -33,25 +33,28 @@ function memo<T>(compute: (w: World) => T, keys: (w: World) => unknown[]): () =>
 }
 
 const drawsSnapshot = memo<DrawsSnapshot>(
-  (w) => ({ now: w.now, draws: w.draws, creators: w.creators, chat: w.chat }),
-  (w) => [w.now, w.draws, w.creators, w.chat],
+  (w) => ({ now: w.now, draws: w.draws, shows: w.shows, creators: w.creators, chat: w.chat }),
+  (w) => [w.now, w.draws, w.shows, w.creators, w.chat],
 );
 
 export const draws: DrawService = {
   subscribe,
   getSnapshot: drawsSnapshot,
   onEvents: onSimEvents,
-  watch: (drawId) => useApp.getState().focus(drawId),
+  watch: (roomId) => useApp.getState().focus(roomId),
   buyTickets: async (drawId, quantity) => {
-    await latency();
     useApp.getState().buy(drawId, quantity);
   },
-  createDraw: async (input) => {
+  createListing: async (input) => {
     await latency();
-    return useApp.getState().create(input);
+    return useApp.getState().createListing(input);
   },
-  postChat: async (drawId, text) => {
-    useApp.getState().chat(drawId, text);
+  createShow: async (title, items) => {
+    await latency();
+    return useApp.getState().createShow(title, items);
+  },
+  postChat: async (roomId, text) => {
+    useApp.getState().chat(roomId, text);
   },
   confirmDelivery: async (drawId) => {
     await latency();
@@ -63,7 +66,7 @@ function transactionsFor(ledger: readonly Entry[], drawMap: Record<string, Draw>
   const out = new Map<string, Transaction>();
   for (const e of ledger) {
     if (e.from !== Accounts.me && e.to !== Accounts.me) continue;
-    const title = e.drawId ? (drawMap[e.drawId]?.item.title ?? 'Draw') : 'Demo coins added';
+    const title = e.drawId ? (drawMap[e.drawId]?.item.title ?? 'Draw') : 'Funds added';
     if (e.kind === 'ticket' || e.kind === 'fee_hold') {
       const key = `t-${e.drawId}-${e.ts}`;
       const t = out.get(key) ?? {
@@ -79,8 +82,12 @@ function transactionsFor(ledger: readonly Entry[], drawMap: Record<string, Draw>
       t.amount -= e.amount;
       if (e.kind === 'fee_hold') t.fees += e.amount;
       else {
-        const price = e.drawId ? drawMap[e.drawId]?.ticketPrice : undefined;
-        t.quantity = price ? Math.round(e.amount / price) : t.quantity;
+        const d = e.drawId ? drawMap[e.drawId] : undefined;
+        t.quantity = d
+          ? d.holders
+              .filter((h) => h.buyer === ME && h.at === e.ts)
+              .reduce((sum, h) => sum + h.count, 0)
+          : t.quantity;
       }
       out.set(key, t);
     } else if (e.kind === 'refund') {
@@ -151,7 +158,7 @@ export const wallet: WalletService = {
   subscribe,
   getSnapshot: walletSnapshot,
   quote: quoteOrder,
-  addDemoCoins: async (amount) => {
+  addFunds: async (amount) => {
     await latency();
     useApp.getState().topUp(amount);
   },
@@ -196,6 +203,7 @@ const platformSnapshot = memo<PlatformSnapshot>(
       if (e.from.startsWith('hold:')) held -= e.amount;
     }
     const list = Object.values(w.draws);
+    const liveShows = Object.values(w.shows).filter((x) => x.status === 'live');
     const live = list.filter(
       (d) => d.status === 'live' || d.status === 'closing' || d.status === 'drawing',
     );
@@ -211,7 +219,10 @@ const platformSnapshot = memo<PlatformSnapshot>(
       paidToSellers,
       drawsCompleted: w.dayStats.reduce((s, d) => s + d.draws, 0),
       liveDraws: live.length,
-      viewers: live.reduce((s, d) => s + d.viewers, 0),
+      liveShows: liveShows.length,
+      viewers:
+        liveShows.reduce((sum, x) => sum + x.viewers, 0) +
+        live.filter((d) => !d.showId).reduce((sum, d) => sum + d.viewers, 0),
       daily: w.dayStats.map((d) => ({
         day: d.day,
         draws: d.draws,
@@ -224,7 +235,7 @@ const platformSnapshot = memo<PlatformSnapshot>(
       reviewed: creators.filter((c) => c.status !== 'pending' && c.appliedAt != null),
     };
   },
-  (w) => [w.ledger, w.draws, w.creators, w.dayStats, w.speed],
+  (w) => [w.ledger, w.draws, w.shows, w.creators, w.dayStats, w.speed],
 );
 
 export const admin: AdminService = {

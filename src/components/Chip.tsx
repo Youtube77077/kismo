@@ -1,7 +1,6 @@
 import type { LucideIcon } from 'lucide-react-native';
-import { StyleSheet } from 'react-native';
 
-import { colors, radius, space } from '@/theme';
+import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
 import { Tap } from './Tap';
 import { Txt } from './Txt';
@@ -11,27 +10,29 @@ export function Chip({
   selected,
   onPress,
   icon: Icon,
+  small,
 }: {
   label: string;
   selected?: boolean;
   onPress: () => void;
   icon?: LucideIcon;
+  small?: boolean;
 }) {
+  const { c } = useTheme();
+  const s = useStyles();
   return (
     <Tap
       accessibilityLabel={label}
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
       haptic="tap"
-      style={[styles.chip, selected && styles.selected]}
+      style={[s.chip, small && s.small, selected && s.selected]}
     >
-      {Icon ? (
-        <Icon size={16} color={selected ? colors.black : colors.text} strokeWidth={2} />
-      ) : null}
+      {Icon ? <Icon size={16} color={selected ? c.inverse : c.text} strokeWidth={2} /> : null}
       <Txt
         variant="caption"
-        color={selected ? colors.black : colors.text}
-        style={{ fontFamily: 'SpaceGrotesk_600SemiBold' }}
+        color={selected ? c.inverse : c.text}
+        style={{ fontFamily: fonts.semibold }}
       >
         {label}
       </Txt>
@@ -39,7 +40,7 @@ export function Chip({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -48,8 +49,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: space(2),
     borderRadius: radius.pill,
     borderWidth: 1,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.bg,
+    borderColor: c.borderStrong,
+    backgroundColor: c.bg,
   },
-  selected: { backgroundColor: colors.white, borderColor: colors.white },
-});
+  small: { height: 32, paddingHorizontal: space(1.5) },
+  selected: { backgroundColor: c.text, borderColor: c.text },
+}));

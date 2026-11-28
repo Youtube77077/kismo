@@ -1,6 +1,14 @@
-import { buyerNames, chatLines, hostLines, itemTemplates, seedCreators } from '@/data/seed';
+import {
+  buyerNames,
+  chatLines,
+  hostLines,
+  itemTemplates,
+  seedCreators,
+  showTitles,
+  type ItemTemplate,
+} from '@/data/seed';
 import { buildPublicInput, hashSeed, pickWinningTicket } from '@/lib/fair';
-import { applyRate, projectDraw, quoteOrder } from '@/lib/fees';
+import { applyRate, maxTicketsPerPerson, projectDraw, quoteOrder } from '@/lib/fees';
 import { Accounts, balanceOf, compactLedger, makeEntry, type Entry } from '@/lib/ledger';
 import type { Cents } from '@/lib/money';
 import type { Rng } from '@/lib/rng';
@@ -14,23 +22,27 @@ import {
   type DayStat,
   type Draw,
   type ImageRef,
+  type SaleTimer,
+  type Show,
   type SimEvent,
   type World,
 } from './types';
 
-export const WORLD_VERSION = 3;
+export const WORLD_VERSION = 5;
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
 export const DAY = 24 * 60 * MINUTE;
 
 export const CLOSING_REAL_MS = 5 * SECOND;
 export const DRAWING_REAL_MS = 7 * SECOND;
+export const REVEAL_REAL_MS = 6 * SECOND;
 export const SHIPPING_MS = 45 * SECOND;
 export const DELIVERED_MS = 25 * SECOND;
 
-const TARGET_LIVE = 6;
-const TARGET_SCHEDULED = 4;
-const KEEP_FINISHED = 14;
+const TARGET_LIVE_SHOWS = 6;
+const TARGET_SCHEDULED_SHOWS = 3;
+const TARGET_LISTINGS = 10;
+const KEEP_FINISHED = 16;
 const CHAT_LIMIT = 40;
 
 export type SeedFn = () => string;
@@ -54,9 +66,7 @@ function sum(entries: readonly Entry[], pred: (e: Entry) => boolean): Cents {
 }
 
 export function holderOf(draw: Draw, ticket: number): string | undefined {
-  for (const h of draw.holders) {
-    if (ticket >= h.first && ticket < h.first + h.count) return h.buyer;
-  }
+  for (const h of draw.holders) if (ticket >= h.first && ticket < h.first + h.count) return h.buyer;
   return undefined;
 }
 
@@ -64,6 +74,10 @@ export function ticketsOf(draw: Draw, buyer: string): number {
   let n = 0;
   for (const h of draw.holders) if (h.buyer === buyer) n += h.count;
   return n;
+}
+
+export function capFor(draw: Pick<Draw, 'ticketPrice' | 'totalTickets'>): number {
+  return maxTicketsPerPerson(draw.ticketPrice, draw.totalTickets);
 }
 
 export function involvesMe(draw: Draw): boolean {
@@ -76,40 +90,94 @@ export function isSettled(draw: Draw): boolean {
   );
 }
 
+export function isFinished(draw: Draw): boolean {
+  return draw.status === 'complete' || draw.status === 'refunded';
+}
+
+export function currentDrawOf(show: Show, draws: Record<string, Draw>): Draw | undefined {
+  for (const id of show.drawIds) {
+    const d = draws[id];
+    if (d && (d.status === 'live' || d.status === 'closing' || d.status === 'drawing')) return d;
+  }
+  let lastFinished: Draw | undefined;
+  for (const id of show.drawIds) {
+    const d = draws[id];
+    if (d && isFinished(d)) lastFinished = d;
+  }
+  if (lastFinished && show.advanceAt != null) return lastFinished;
+  for (const id of show.drawIds) {
+    const d = draws[id];
+    if (d && d.status === 'queued') return d;
+  }
+  return lastFinished;
+}
+
+export function deadlineOf(draw: Draw): number {
+  if (!draw.timer) return draw.endsAt;
+  if (draw.timer.kind === 'fixed')
+    return Math.min(draw.endsAt, draw.startsAt + draw.timer.seconds * SECOND);
+  return Math.min(draw.endsAt, (draw.lastSaleAt ?? draw.startsAt) + draw.timer.seconds * SECOND);
+}
+
+export function canBuy(draw: Draw, buyer: string, creator: Creator | undefined): boolean {
+  if (draw.creatorId === buyer) return false;
+  if (creator?.linked.includes(buyer)) return false;
+  return true;
+}
+
 function quantityRoll(rng: Rng): number {
   return rng.weighted([
     [1, 46],
-    [2, 24],
+    [2, 22],
     [3, 10],
-    [5, 12],
-    [10, 6],
+    [5, 13],
+    [10, 7],
     [20, 2],
   ] as const);
 }
 
-function recordPurchase(
-  draw: Draw,
-  ledger: Entry[],
-  buyer: string,
-  quantity: number,
-  now: number,
-): { draw: Draw; ledger: Entry[] } {
+function recordPurchase(draw: Draw, ledger: Entry[], buyer: string, quantity: number, now: number) {
   const quote = quoteOrder(draw.ticketPrice, quantity);
   const from = buyer === ME ? Accounts.me : Accounts.crowd;
   const hold = Accounts.escrow(draw.id);
   const next: Entry[] = [
     makeEntry({ ts: now, from, to: hold, amount: quote.subtotal, kind: 'ticket', drawId: draw.id }),
   ];
-  if (quote.fees > 0) {
+  if (quote.fees > 0)
     next.push(
       makeEntry({ ts: now, from, to: hold, amount: quote.fees, kind: 'fee_hold', drawId: draw.id }),
     );
-  }
   const holder = { buyer, first: draw.ticketsSold + 1, count: quantity, at: now };
   return {
-    draw: { ...draw, ticketsSold: draw.ticketsSold + quantity, holders: [...draw.holders, holder] },
+    draw: {
+      ...draw,
+      ticketsSold: draw.ticketsSold + quantity,
+      holders: [...draw.holders, holder],
+      lastSaleAt: now,
+    },
     ledger: ledger.concat(next),
   };
+}
+
+function crowdPurchase(
+  draw: Draw,
+  creator: Creator | undefined,
+  ledger: Entry[],
+  now: number,
+  rng: Rng,
+) {
+  const cap = capFor(draw);
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const buyer = rng.pick(buyerNames);
+    if (!canBuy(draw, buyer, creator)) continue;
+    const room = cap - ticketsOf(draw, buyer);
+    const left = draw.totalTickets - draw.ticketsSold;
+    const qty = Math.min(quantityRoll(rng), room, left);
+    if (qty <= 0) continue;
+    const r = recordPurchase(draw, ledger, buyer, qty, now);
+    return { ...r, buyer, qty };
+  }
+  return null;
 }
 
 function seedHistory(now: number, rng: Rng): { ledger: Entry[]; dayStats: DayStat[] } {
@@ -126,8 +194,7 @@ function seedHistory(now: number, rng: Rng): { ledger: Entry[]; dayStats: DaySta
     let draws = Math.round(52 * growth * weekend * noise);
     if (d === 0) draws = Math.max(1, Math.round(draws * dayFraction));
     const avgRaised = 1150 + rng.int(0, 450);
-    const raised = draws * avgRaised * 100;
-    const p = projectDraw(100, raised / 100);
+    const p = projectDraw(100, draws * avgRaised);
     const ts = d === 0 ? now - MINUTE : dayStart + 14 * 60 * MINUTE;
     const hold = 'hold:history';
     ledger.push(
@@ -148,182 +215,170 @@ function seedHistory(now: number, rng: Rng): { ledger: Entry[]; dayStats: DaySta
   return { ledger, dayStats };
 }
 
-type NewDrawInput = {
-  creatorId: string;
+export type NewItem = {
   title: string;
   detail: string;
   category: Category;
+  sub: string;
   value: Cents;
   images: ImageRef[];
   ticketPrice: Cents;
   totalTickets: number;
+};
+
+type DrawSpec = NewItem & {
+  creatorId: string;
+  showId: string | null;
+  status: Draw['status'];
   minTickets: number | null;
   ifNotSoldOut: 'refund' | 'run';
+  timer: SaleTimer | null;
   startsAt: number;
   endsAt: number;
   heat: number;
 };
 
-function buildDraw(input: NewDrawInput, now: number, newSeed: SeedFn): Draw {
+function buildDraw(spec: DrawSpec, now: number, newSeed: SeedFn): Draw {
   const serverSeed = newSeed();
   return {
     id: newId('d', now),
-    creatorId: input.creatorId,
+    creatorId: spec.creatorId,
+    showId: spec.showId,
     item: {
-      title: input.title,
-      detail: input.detail,
-      category: input.category,
-      value: input.value,
-      images: input.images,
+      title: spec.title,
+      detail: spec.detail,
+      category: spec.category,
+      sub: spec.sub,
+      value: spec.value,
+      images: spec.images,
     },
-    ticketPrice: input.ticketPrice,
-    totalTickets: input.totalTickets,
+    ticketPrice: spec.ticketPrice,
+    totalTickets: spec.totalTickets,
     ticketsSold: 0,
-    minTickets: input.minTickets,
-    ifNotSoldOut: input.ifNotSoldOut,
+    minTickets: spec.minTickets,
+    ifNotSoldOut: spec.ifNotSoldOut,
+    timer: spec.timer,
     createdAt: now,
-    startsAt: input.startsAt,
-    endsAt: input.endsAt,
-    status: input.startsAt <= now ? 'live' : 'scheduled',
+    startsAt: spec.startsAt,
+    endsAt: spec.endsAt,
+    status: spec.status,
     viewers: 0,
-    heat: input.heat,
+    heat: spec.heat,
     seedHash: hashSeed(serverSeed),
     serverSeed,
     holders: [],
   };
 }
 
-function drawFromTemplate(
-  world: Pick<World, 'nextTemplate'>,
-  now: number,
-  startsAt: number,
-  rng: Rng,
-  newSeed: SeedFn,
-): { draw: Draw; nextTemplate: number } {
-  const index = world.nextTemplate % itemTemplates.length;
-  const t = itemTemplates[index]!;
-  const draw = buildDraw(
-    {
-      creatorId: t.creatorId,
-      title: t.title,
-      detail: t.detail,
-      category: t.category,
-      value: t.value,
-      images: [{ kind: 'art', art: t.art }],
-      ticketPrice: t.ticketPrice,
-      totalTickets: t.totalTickets,
-      minTickets: null,
-      ifNotSoldOut: 'run',
-      startsAt,
-      endsAt: startsAt + rng.int(18, 40) * MINUTE,
-      heat: 0.7 + rng.next() * 0.8,
-    },
-    now,
-    newSeed,
-  );
-  draw.viewers = draw.status === 'live' ? rng.int(120, 900) : rng.int(30, 160);
-  return { draw, nextTemplate: index + 1 };
+function itemFromTemplate(t: ItemTemplate): NewItem {
+  return {
+    title: t.title,
+    detail: t.detail,
+    category: t.category,
+    sub: t.sub,
+    value: t.value,
+    images: [{ kind: 'art', art: t.art }],
+    ticketPrice: t.ticketPrice,
+    totalTickets: t.totalTickets,
+  };
 }
 
-function prefill(draw: Draw, ledger: Entry[], fraction: number, now: number, rng: Rng) {
+function prefill(
+  draw: Draw,
+  creator: Creator | undefined,
+  ledger: Entry[],
+  fraction: number,
+  now: number,
+  rng: Rng,
+) {
   let d = draw;
   let l = ledger;
   const target = Math.floor(d.totalTickets * fraction);
-  while (d.ticketsSold < target) {
-    const qty = Math.min(quantityRoll(rng), target - d.ticketsSold);
-    const at = now - rng.int(1, 600) * SECOND;
-    ({ draw: d, ledger: l } = recordPurchase(d, l, rng.pick(buyerNames), qty, at));
+  let guard = 0;
+  while (d.ticketsSold < target && guard++ < 2000) {
+    const r = crowdPurchase(d, creator, l, now - rng.int(1, 600) * SECOND, rng);
+    if (!r) continue;
+    d = r.draw;
+    l = r.ledger;
   }
   return { draw: d, ledger: l };
 }
 
-export function createWorld(
+function makeListing(world: Pick<World, 'nextTemplate'>, now: number, rng: Rng, newSeed: SeedFn) {
+  const index = world.nextTemplate % itemTemplates.length;
+  const t = itemTemplates[index]!;
+  const draw = buildDraw(
+    {
+      ...itemFromTemplate(t),
+      creatorId: t.creatorId,
+      showId: null,
+      status: 'live',
+      minTickets: null,
+      ifNotSoldOut: 'run',
+      timer: null,
+      startsAt: now,
+      endsAt: now + rng.int(25, 90) * MINUTE,
+      heat: 0.5 + rng.next() * 0.6,
+    },
+    now,
+    newSeed,
+  );
+  draw.viewers = rng.int(20, 140);
+  return { draw, nextTemplate: index + 1 };
+}
+
+function makeShow(
+  creatorId: string,
+  startsAt: number,
   now: number,
   rng: Rng,
   newSeed: SeedFn,
-  opts: { winForMe?: boolean } = {},
-): World {
-  const { ledger: history, dayStats } = seedHistory(now, rng);
-  let ledger = history;
-  const draws: Record<string, Draw> = {};
-  let nextTemplate = 0;
-
-  for (let i = 0; i < TARGET_LIVE; i++) {
-    const made = drawFromTemplate(
-      { nextTemplate },
+): { show: Show; draws: Draw[] } {
+  const own = itemTemplates.filter((x) => x.creatorId === creatorId);
+  const count = Math.max(1, Math.min(own.length, rng.int(2, 4)));
+  const start = rng.int(0, Math.max(0, own.length - 1));
+  const picked = Array.from({ length: count }, (_, i) => own[(start + i) % own.length]!);
+  const showId = newId('s', now);
+  const live = startsAt <= now;
+  const draws = picked.map((t, i) =>
+    buildDraw(
+      {
+        ...itemFromTemplate(t),
+        creatorId,
+        showId,
+        status: live && i === 0 ? 'live' : 'queued',
+        minTickets: null,
+        ifNotSoldOut: 'run',
+        timer: rng.chance(0.5)
+          ? { kind: 'quiet', seconds: 60 }
+          : { kind: 'fixed', seconds: rng.pick([180, 300, 420]) },
+        startsAt: live && i === 0 ? now : startsAt,
+        endsAt: (live && i === 0 ? now : startsAt) + rng.int(12, 20) * MINUTE,
+        heat: 0.9 + rng.next() * 0.7,
+      },
       now,
-      now - rng.int(2, 15) * MINUTE,
-      rng,
       newSeed,
-    );
-    nextTemplate = made.nextTemplate;
-    const fraction = [0.88, 0.71, 0.63, 0.52, 0.45, 0.34][i]!;
-    const filled = prefill(made.draw, ledger, fraction, now, rng);
-    ledger = filled.ledger;
-    draws[filled.draw.id] = { ...filled.draw, endsAt: now + rng.int(12, 30) * MINUTE };
-  }
-  const offsets = [1.5, 4, 7, 12];
-  for (let i = 0; i < TARGET_SCHEDULED; i++) {
-    const made = drawFromTemplate({ nextTemplate }, now, now + offsets[i]! * MINUTE, rng, newSeed);
-    nextTemplate = made.nextTemplate;
-    draws[made.draw.id] = made.draw;
-  }
-  for (let i = 0; i < 3; i++) {
-    const made = drawFromTemplate(
-      { nextTemplate },
-      now - (i + 1) * 40 * MINUTE,
-      now - (i + 1) * 40 * MINUTE,
-      rng,
-      newSeed,
-    );
-    nextTemplate = made.nextTemplate;
-    const filled = prefill(made.draw, ledger, 1, now - (i + 1) * 30 * MINUTE, rng);
-    ledger = filled.ledger;
-    const closedAt = now - (i + 1) * 30 * MINUTE;
-    let toFinish: Draw = settleWinner({ ...filled.draw, status: 'drawing', closedAt }, closedAt);
-    if (i === 0 && opts.winForMe) {
-      const gift = giveWinToMe(toFinish, ledger);
-      toFinish = gift.draw;
-      ledger = gift.ledger;
-    }
-    const finished = finishDraw(toFinish, ledger, closedAt + DRAWING_REAL_MS);
-    ledger = finished.ledger;
-    let draw = finished.draw;
-    const stage = i === 0 ? 'shipping' : i === 1 ? 'delivered' : 'paid';
-    if (stage === 'shipping' && draw.winner === ME) {
-      draw = { ...draw, delivery: { ...draw.delivery!, nextAt: now + MINUTE } };
-    }
-    if (stage !== 'shipping') {
-      draw = {
-        ...draw,
-        delivery: {
-          stage: 'delivered',
-          nextAt: now,
-          history: [...draw.delivery!.history, { stage: 'delivered', at: closedAt + 10 * MINUTE }],
-        },
-      };
-    }
-    if (stage === 'paid') {
-      const paid = payOut(draw, ledger, closedAt + 20 * MINUTE);
-      draw = paid.draw;
-      ledger = paid.ledger;
-    }
-    draws[draw.id] = draw;
-  }
-
-  return {
-    version: WORLD_VERSION,
-    now,
-    speed: 1,
-    draws,
-    creators: seedCreators(now),
-    ledger,
-    chat: {},
-    dayStats,
-    focusedDrawId: null,
-    nextTemplate,
-    completedLive: 0,
+    ),
+  );
+  const show: Show = {
+    id: showId,
+    creatorId,
+    title: rng.pick(showTitles[creatorId] ?? ['Live now']),
+    status: live ? 'live' : 'scheduled',
+    startsAt,
+    viewers: live ? rng.int(140, 1200) : rng.int(30, 220),
+    heat: 0.9 + rng.next() * 0.6,
+    drawIds: draws.map((d) => d.id),
   };
+  return { show, draws };
+}
+
+const showCreators = Object.keys(showTitles);
+
+function settleWinner(draw: Draw, closedAt: number): Draw {
+  const publicInput = buildPublicInput(draw.id, draw.ticketsSold, closedAt);
+  const { ticket } = pickWinningTicket(draw.serverSeed, publicInput, draw.ticketsSold);
+  return { ...draw, publicInput, winningTicket: ticket, winner: holderOf(draw, ticket) };
 }
 
 function giveWinToMe(draw: Draw, ledger: Entry[]): { draw: Draw; ledger: Entry[] } {
@@ -352,12 +407,6 @@ function giveWinToMe(draw: Draw, ledger: Entry[]): { draw: Draw; ledger: Entry[]
   });
   const holders = draw.holders.map((h, i) => (i === index ? { ...h, buyer: ME } : h));
   return { draw: { ...draw, holders, winner: ME }, ledger: next };
-}
-
-function settleWinner(draw: Draw, closedAt: number): Draw {
-  const publicInput = buildPublicInput(draw.id, draw.ticketsSold, closedAt);
-  const { ticket } = pickWinningTicket(draw.serverSeed, publicInput, draw.ticketsSold);
-  return { ...draw, publicInput, winningTicket: ticket, winner: holderOf(draw, ticket) };
 }
 
 function finishDraw(draw: Draw, ledger: Entry[], now: number): { draw: Draw; ledger: Entry[] } {
@@ -446,13 +495,126 @@ function refundDraw(draw: Draw, ledger: Entry[], now: number): { draw: Draw; led
   return { draw: { ...draw, status: 'refunded', completedAt: now }, ledger: ledger.concat(next) };
 }
 
+export function createWorld(
+  now: number,
+  rng: Rng,
+  newSeed: SeedFn,
+  opts: { winForMe?: boolean } = {},
+): World {
+  const creators = seedCreators(now);
+  const { ledger: history, dayStats } = seedHistory(now, rng);
+  let ledger = history;
+  const draws: Record<string, Draw> = {};
+  const shows: Record<string, Show> = {};
+  let nextTemplate = 0;
+  let nextShowCreator = 0;
+
+  const fills = [0.82, 0.64, 0.55, 0.46, 0.38, 0.3];
+  for (let i = 0; i < TARGET_LIVE_SHOWS; i++) {
+    const creatorId = showCreators[nextShowCreator++ % showCreators.length]!;
+    const { show, draws: items } = makeShow(
+      creatorId,
+      now - rng.int(3, 20) * MINUTE,
+      now,
+      rng,
+      newSeed,
+    );
+    for (const [j, d] of items.entries()) {
+      if (j === 0) {
+        const filled = prefill(d, creators[creatorId], ledger, fills[i]!, now, rng);
+        ledger = filled.ledger;
+        draws[d.id] = { ...filled.draw, startsAt: now, lastSaleAt: now };
+      } else draws[d.id] = d;
+    }
+    shows[show.id] = show;
+  }
+  const offsets = [2, 6, 11];
+  for (let i = 0; i < TARGET_SCHEDULED_SHOWS; i++) {
+    const creatorId = showCreators[nextShowCreator++ % showCreators.length]!;
+    const { show, draws: items } = makeShow(
+      creatorId,
+      now + offsets[i]! * MINUTE,
+      now,
+      rng,
+      newSeed,
+    );
+    for (const d of items) draws[d.id] = d;
+    shows[show.id] = show;
+  }
+  for (let i = 0; i < TARGET_LISTINGS; i++) {
+    const made = makeListing({ nextTemplate }, now, rng, newSeed);
+    nextTemplate = made.nextTemplate;
+    const filled = prefill(
+      made.draw,
+      creators[made.draw.creatorId],
+      ledger,
+      0.2 + rng.next() * 0.7,
+      now,
+      rng,
+    );
+    ledger = filled.ledger;
+    draws[filled.draw.id] = { ...filled.draw, endsAt: now + rng.int(15, 80) * MINUTE };
+  }
+  for (let i = 0; i < 3; i++) {
+    const made = makeListing({ nextTemplate }, now - (i + 1) * 40 * MINUTE, rng, newSeed);
+    nextTemplate = made.nextTemplate;
+    const closedAt = now - (i + 1) * 30 * MINUTE;
+    const filled = prefill(made.draw, creators[made.draw.creatorId], ledger, 1, closedAt, rng);
+    ledger = filled.ledger;
+    if (filled.draw.ticketsSold === 0) continue;
+    let toFinish: Draw = settleWinner({ ...filled.draw, status: 'drawing', closedAt }, closedAt);
+    if (i === 0 && opts.winForMe) {
+      const gift = giveWinToMe(toFinish, ledger);
+      toFinish = gift.draw;
+      ledger = gift.ledger;
+    }
+    const finished = finishDraw(toFinish, ledger, closedAt + DRAWING_REAL_MS);
+    ledger = finished.ledger;
+    let draw = finished.draw;
+    if (i === 0 && draw.winner === ME)
+      draw = { ...draw, delivery: { ...draw.delivery!, nextAt: now + MINUTE } };
+    if (i > 0) {
+      draw = {
+        ...draw,
+        delivery: {
+          stage: 'delivered',
+          nextAt: now,
+          history: [...draw.delivery!.history, { stage: 'delivered', at: closedAt + 10 * MINUTE }],
+        },
+      };
+    }
+    if (i === 2) {
+      const paid = payOut(draw, ledger, closedAt + 20 * MINUTE);
+      draw = paid.draw;
+      ledger = paid.ledger;
+    }
+    draws[draw.id] = draw;
+  }
+
+  return {
+    version: WORLD_VERSION,
+    now,
+    speed: 1,
+    draws,
+    shows,
+    creators,
+    ledger,
+    chat: {},
+    dayStats,
+    focusedId: null,
+    nextTemplate,
+    nextShowCreator,
+    completedLive: 0,
+  };
+}
+
 function pushChat(chat: World['chat'], msg: Omit<ChatMessage, 'id'>): World['chat'] {
-  const list = chat[msg.drawId] ?? [];
+  const list = chat[msg.roomId] ?? [];
   const next = [
     ...list,
     { ...msg, id: `${msg.ts}-${list.length}-${Math.floor(Math.random() * 1e6)}` },
   ];
-  return { ...chat, [msg.drawId]: next.slice(-CHAT_LIMIT) };
+  return { ...chat, [msg.roomId]: next.slice(-CHAT_LIMIT) };
 }
 
 function bumpToday(dayStats: DayStat[], now: number): DayStat[] {
@@ -461,6 +623,14 @@ function bumpToday(dayStats: DayStat[], now: number): DayStat[] {
   if (last && last.day === today)
     return [...dayStats.slice(0, -1), { day: today, draws: last.draws + 1 }];
   return [...dayStats.slice(-29), { day: today, draws: 1 }];
+}
+
+export function roomOf(draw: Draw): string {
+  return draw.showId ?? draw.id;
+}
+
+function closeSales(draw: Draw, now: number, speed: number): Draw {
+  return { ...draw, status: 'closing', closedAt: now, phaseEndsAt: now + CLOSING_REAL_MS * speed };
 }
 
 export type TickResult = { world: World; events: SimEvent[] };
@@ -474,69 +644,58 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
   let chat = world.chat;
   let dayStats = world.dayStats;
   let completedLive = world.completedLive;
-  const draws: Record<string, Draw> = {};
+  const draws: Record<string, Draw> = { ...world.draws };
+  const shows: Record<string, Show> = { ...world.shows };
 
-  for (const original of Object.values(world.draws)) {
-    let draw = original;
-    const focused = world.focusedDrawId === draw.id;
-
-    if (draw.status === 'scheduled' && now >= draw.startsAt) {
-      draw = { ...draw, status: 'live', viewers: Math.max(draw.viewers, rng.int(80, 240)) };
-      events.push({ type: 'live', drawId: draw.id });
-    }
+  for (const id of Object.keys(draws)) {
+    let draw = draws[id]!;
+    const room = roomOf(draw);
+    const focused = world.focusedId === room;
+    const creator = world.creators[draw.creatorId];
 
     if (draw.status === 'live') {
       const remaining = draw.totalTickets - draw.ticketsSold;
-      const perSecond = Math.max(0.8, draw.totalTickets / 210) * draw.heat * (focused ? 1.5 : 1);
-      const expectedPurchases = (perSecond * dtSec) / 2.6;
+      const base = draw.showId
+        ? Math.max(0.8, draw.totalTickets / 150)
+        : Math.max(0.15, draw.totalTickets / 900);
+      const perSecond = base * draw.heat * (focused ? 1.4 : 1);
+      let left = (perSecond * dtSec) / 2.6;
       let purchases = 0;
-      let left = expectedPurchases;
       while (left > 0) {
         if (rng.next() < Math.min(left, 1)) purchases++;
         left -= 1;
       }
       for (let i = 0; i < purchases && draw.ticketsSold < draw.totalTickets; i++) {
-        const buyer = rng.pick(buyerNames);
-        const qty = Math.min(quantityRoll(rng), draw.totalTickets - draw.ticketsSold);
-        ({ draw, ledger } = recordPurchase(draw, ledger, buyer, qty, now));
-        events.push({ type: 'purchase', drawId: draw.id, buyer, quantity: qty });
+        const r = crowdPurchase(draw, creator, ledger, now, rng);
+        if (!r) break;
+        draw = r.draw;
+        ledger = r.ledger;
+        events.push({ type: 'purchase', drawId: draw.id, buyer: r.buyer, quantity: r.qty });
         if (focused) {
           chat = pushChat(chat, {
-            drawId: draw.id,
-            user: buyer,
-            text: `bought ${qty} ticket${qty > 1 ? 's' : ''}`,
+            roomId: room,
+            user: r.buyer,
+            text: `bought ${r.qty} ticket${r.qty > 1 ? 's' : ''}`,
             ts: now,
             kind: 'purchase',
           });
         }
       }
-      const drift = Math.round((rng.next() - 0.45) * 12 * Math.max(1, dtSec));
-      draw = { ...draw, viewers: Math.max(40, draw.viewers + drift) };
-
       if (remaining > 0 && draw.ticketsSold >= draw.totalTickets) {
-        draw = {
-          ...draw,
-          status: 'closing',
-          closedAt: now,
-          phaseEndsAt: now + CLOSING_REAL_MS * world.speed,
-        };
+        draw = closeSales(draw, now, world.speed);
         events.push({ type: 'soldout', drawId: draw.id });
-        chat = pushChat(chat, {
-          drawId: draw.id,
-          user: 'Kismo',
-          text: 'Sold out. The draw starts in 5 seconds.',
-          ts: now,
-          kind: 'system',
-        });
-      } else if (now >= draw.endsAt) {
+        if (draw.showId)
+          chat = pushChat(chat, {
+            roomId: room,
+            user: 'Kismo',
+            text: 'Sold out. The draw starts in 5 seconds.',
+            ts: now,
+            kind: 'system',
+          });
+      } else if (now >= deadlineOf(draw)) {
         const meetsMinimum = draw.minTickets == null || draw.ticketsSold >= draw.minTickets;
         if (draw.ifNotSoldOut === 'run' && meetsMinimum && draw.ticketsSold > 0) {
-          draw = {
-            ...draw,
-            status: 'closing',
-            closedAt: now,
-            phaseEndsAt: now + CLOSING_REAL_MS * world.speed,
-          };
+          draw = closeSales(draw, now, world.speed);
           events.push({ type: 'soldout', drawId: draw.id });
         } else {
           ({ draw, ledger } = refundDraw(draw, ledger, now));
@@ -559,13 +718,15 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
         winner: draw.winner ?? '',
         ticket: draw.winningTicket ?? 0,
       });
-      chat = pushChat(chat, {
-        drawId: draw.id,
-        user: 'Kismo',
-        text: `Ticket #${draw.winningTicket} wins. Congrats ${draw.winner === ME ? 'to you' : draw.winner}!`,
-        ts: now,
-        kind: 'system',
-      });
+      if (draw.showId) {
+        chat = pushChat(chat, {
+          roomId: room,
+          user: 'Kismo',
+          text: `Ticket #${draw.winningTicket} wins. Congrats ${draw.winner === ME ? 'to you' : draw.winner}!`,
+          ts: now,
+          kind: 'system',
+        });
+      }
     } else if (draw.status === 'complete' && draw.delivery && now >= draw.delivery.nextAt) {
       if (draw.delivery.stage === 'shipping') {
         draw = {
@@ -582,66 +743,136 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
         events.push({ type: 'delivery', drawId: draw.id, stage: 'paid' });
       }
     }
+    draws[id] = draw;
+  }
 
-    if (
-      focused &&
-      (draw.status === 'live' || draw.status === 'closing') &&
-      rng.chance(Math.min(0.9, 0.55 * (realDtMs / SECOND)))
-    ) {
-      const lines = rng.chance(0.4) ? chatLines[draw.item.category] : chatLines.any;
-      chat = pushChat(chat, {
-        drawId: draw.id,
-        user: rng.pick(buyerNames),
-        text: rng.pick(lines),
-        ts: now,
-        kind: 'chat',
-      });
-      if (draw.creatorId !== ME && rng.chance(0.12)) {
-        const host = world.creators[draw.creatorId];
-        chat = pushChat(chat, {
-          drawId: draw.id,
-          user: host?.handle ?? 'host',
-          text: rng.pick(hostLines[draw.item.category]),
-          ts: now,
-          kind: 'host',
-        });
+  for (const sid of Object.keys(shows)) {
+    let show = shows[sid]!;
+    const focused = world.focusedId === sid;
+    if (show.status === 'scheduled' && now >= show.startsAt) {
+      show = { ...show, status: 'live', viewers: Math.max(show.viewers, rng.int(120, 300)) };
+      const first = show.drawIds.map((x) => draws[x]).find((d) => d?.status === 'queued');
+      if (first) {
+        draws[first.id] = {
+          ...first,
+          status: 'live',
+          startsAt: now,
+          lastSaleAt: undefined,
+          endsAt: now + 15 * MINUTE,
+        };
+        events.push({ type: 'live', drawId: first.id });
       }
     }
-
-    draws[draw.id] = draw;
+    if (show.status === 'live') {
+      const active = show.drawIds
+        .map((x) => draws[x])
+        .find(
+          (d) => d && (d.status === 'live' || d.status === 'closing' || d.status === 'drawing'),
+        );
+      if (!active) {
+        if (show.advanceAt == null)
+          show = { ...show, advanceAt: now + REVEAL_REAL_MS * world.speed };
+        else if (now >= show.advanceAt) {
+          const next = show.drawIds.map((x) => draws[x]).find((d) => d?.status === 'queued');
+          if (next) {
+            draws[next.id] = {
+              ...next,
+              status: 'live',
+              startsAt: now,
+              lastSaleAt: undefined,
+              endsAt: now + 15 * MINUTE,
+            };
+            events.push({ type: 'next-item', drawId: next.id, showId: show.id });
+            chat = pushChat(chat, {
+              roomId: sid,
+              user: 'Kismo',
+              text: `Up next: ${next.item.title}`,
+              ts: now,
+              kind: 'system',
+            });
+            show = { ...show, advanceAt: undefined };
+          } else {
+            show = { ...show, status: 'ended', endedAt: now, advanceAt: undefined };
+          }
+        }
+      }
+      const drift = Math.round((rng.next() - 0.45) * 14 * Math.max(1, dtSec));
+      show = { ...show, viewers: Math.max(60, show.viewers + drift) };
+      if (
+        focused &&
+        active &&
+        (active.status === 'live' || active.status === 'closing') &&
+        rng.chance(Math.min(0.9, 0.55 * (realDtMs / SECOND)))
+      ) {
+        const cat = active.item.category;
+        const lines = rng.chance(0.4) ? chatLines[cat] : chatLines.any;
+        chat = pushChat(chat, {
+          roomId: sid,
+          user: rng.pick(buyerNames),
+          text: rng.pick(lines),
+          ts: now,
+          kind: 'chat',
+        });
+        if (show.creatorId !== ME && rng.chance(0.12)) {
+          const host = world.creators[show.creatorId];
+          chat = pushChat(chat, {
+            roomId: sid,
+            user: host?.handle ?? 'host',
+            text: rng.pick(hostLines[cat]),
+            ts: now,
+            kind: 'host',
+          });
+        }
+      }
+    }
+    shows[sid] = show;
   }
 
   let nextTemplate = world.nextTemplate;
-  const list = Object.values(draws);
-  const live = list.filter((d) => d.status === 'live' && d.creatorId !== ME).length;
-  const scheduled = list.filter((d) => d.status === 'scheduled').length;
-  if (live + scheduled < TARGET_LIVE + TARGET_SCHEDULED) {
-    const lastStart = Math.max(
-      now,
-      ...list.filter((d) => d.status === 'scheduled').map((d) => d.startsAt),
-    );
-    const made = drawFromTemplate(
-      { nextTemplate },
-      now,
-      lastStart + rng.int(2, 5) * MINUTE,
-      rng,
-      newSeed,
-    );
+  let nextShowCreator = world.nextShowCreator;
+  const showList = Object.values(shows);
+  const liveShows = showList.filter((s) => s.status === 'live' && s.creatorId !== ME).length;
+  const scheduledShows = showList.filter((s) => s.status === 'scheduled');
+  if (liveShows + scheduledShows.length < TARGET_LIVE_SHOWS + TARGET_SCHEDULED_SHOWS) {
+    const busy = new Set(showList.filter((s) => s.status !== 'ended').map((s) => s.creatorId));
+    let creatorId = showCreators[nextShowCreator % showCreators.length]!;
+    for (let i = 0; i < showCreators.length && busy.has(creatorId); i++) {
+      nextShowCreator++;
+      creatorId = showCreators[nextShowCreator % showCreators.length]!;
+    }
+    nextShowCreator++;
+    const lastStart = Math.max(now, ...scheduledShows.map((s) => s.startsAt));
+    const made = makeShow(creatorId, lastStart + rng.int(2, 5) * MINUTE, now, rng, newSeed);
+    shows[made.show.id] = made.show;
+    for (const d of made.draws) draws[d.id] = d;
+  }
+  const liveListings = Object.values(draws).filter(
+    (d) => d.showId == null && d.status === 'live' && d.creatorId !== ME,
+  ).length;
+  if (liveListings < TARGET_LISTINGS) {
+    const made = makeListing({ nextTemplate }, now, rng, newSeed);
     nextTemplate = made.nextTemplate;
     draws[made.draw.id] = made.draw;
   }
 
-  const finished = Object.values(draws)
-    .filter((d) => isSettled(d) && !involvesMe(d))
-    .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
-  const removed = new Set<string>();
-  for (const d of finished.slice(KEEP_FINISHED)) {
-    removed.add(d.id);
-    delete draws[d.id];
+  for (const s of Object.values(shows)) {
+    if (s.status === 'ended' && s.creatorId !== ME && now - (s.endedAt ?? now) > 2 * MINUTE) {
+      const mine = s.drawIds.some((x) => draws[x] && involvesMe(draws[x]!));
+      if (!mine) delete shows[s.id];
+    }
   }
-  if (removed.size > 0) {
-    const nextChat = { ...chat };
-    for (const id of removed) delete nextChat[id];
+  const finished = Object.values(draws)
+    .filter((d) => isSettled(d) && !involvesMe(d) && !(d.showId && shows[d.showId]))
+    .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+  for (const d of finished.slice(KEEP_FINISHED)) delete draws[d.id];
+  for (const s of Object.values(shows)) {
+    if (s.drawIds.some((x) => !draws[x]))
+      shows[s.id] = { ...s, drawIds: s.drawIds.filter((x) => draws[x]) };
+  }
+  if (Object.keys(chat).some((room) => !shows[room] && !draws[room])) {
+    const nextChat: World['chat'] = {};
+    for (const [room, list] of Object.entries(chat))
+      if (shows[room] || draws[room]) nextChat[room] = list;
     chat = nextChat;
   }
 
@@ -657,7 +888,18 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
   }
 
   return {
-    world: { ...world, now, draws, ledger, chat, dayStats, nextTemplate, completedLive },
+    world: {
+      ...world,
+      now,
+      draws,
+      shows,
+      ledger,
+      chat,
+      dayStats,
+      nextTemplate,
+      nextShowCreator,
+      completedLive,
+    },
     events,
   };
 }
@@ -681,7 +923,10 @@ export function buyTickets(
   if (!draw)
     throw new ActionError('This draw is no longer here.', 'Go back and pick another draw.');
   if (draw.creatorId === ME)
-    throw new ActionError('This is your own draw.', 'Share it with friends instead.');
+    throw new ActionError(
+      'This is your own draw.',
+      'Sellers can’t buy tickets in their own draws.',
+    );
   if (draw.status !== 'live')
     throw new ActionError('Ticket sales have closed.', 'Watch the draw or pick another one.');
   const left = draw.totalTickets - draw.ticketsSold;
@@ -690,54 +935,60 @@ export function buyTickets(
       `Only ${left} ticket${left === 1 ? '' : 's'} left.`,
       `Pick ${left} or fewer.`,
     );
+  const cap = capFor(draw);
+  const held = ticketsOf(draw, ME);
+  if (held + quantity > cap) {
+    const room = Math.max(0, cap - held);
+    throw new ActionError(
+      `You can have up to ${cap} tickets in this draw.`,
+      room > 0
+        ? `You have ${held}. You can add ${room} more.`
+        : 'You’ve reached the limit for this draw.',
+    );
+  }
   const quote = quoteOrder(draw.ticketPrice, quantity);
   const balance = balanceOf(world.ledger, Accounts.me);
   if (quote.total > balance)
     throw new ActionError(
-      'Not enough coins for this.',
-      'Add demo coins in your wallet, or pick fewer tickets.',
+      'Not enough balance for this.',
+      'Add funds in your profile, or pick fewer tickets.',
     );
 
   const now = world.now;
-  let { draw: next, ledger } = recordPurchase(draw, world.ledger, ME, quantity, now);
+  const room = roomOf(draw);
+  const purchased = recordPurchase(draw, world.ledger, ME, quantity, now);
+  let next: Draw = purchased.draw;
+  const ledger = purchased.ledger;
   const events: SimEvent[] = [{ type: 'purchase', drawId, buyer: ME, quantity }];
-  let chat = pushChat(world.chat, {
-    drawId,
-    user: displayName,
-    text: `bought ${quantity} ticket${quantity > 1 ? 's' : ''}`,
-    ts: now,
-    kind: 'purchase',
-  });
+  let chat = draw.showId
+    ? pushChat(world.chat, {
+        roomId: room,
+        user: displayName,
+        text: `bought ${quantity} ticket${quantity > 1 ? 's' : ''}`,
+        ts: now,
+        kind: 'purchase',
+      })
+    : world.chat;
   if (next.ticketsSold >= next.totalTickets) {
-    next = {
-      ...next,
-      status: 'closing',
-      closedAt: now,
-      phaseEndsAt: now + CLOSING_REAL_MS * world.speed,
-    };
+    next = closeSales(next, now, world.speed);
     events.push({ type: 'soldout', drawId });
-    chat = pushChat(chat, {
-      drawId,
-      user: 'Kismo',
-      text: 'Sold out. The draw starts in 5 seconds.',
-      ts: now,
-      kind: 'system',
-    });
+    if (draw.showId)
+      chat = pushChat(chat, {
+        roomId: room,
+        user: 'Kismo',
+        text: 'Sold out. The draw starts in 5 seconds.',
+        ts: now,
+        kind: 'system',
+      });
   }
   return { world: { ...world, ledger, chat, draws: { ...world.draws, [drawId]: next } }, events };
 }
 
-export type CreateDrawInput = {
-  title: string;
-  detail: string;
-  category: Category;
-  value: Cents;
-  images: ImageRef[];
-  ticketPrice: Cents;
-  totalTickets: number;
+export type CreateDrawInput = NewItem & {
   minTickets: number | null;
   ifNotSoldOut: 'refund' | 'run';
   durationMinutes: number;
+  timer?: SaleTimer | null;
 };
 
 export function validateDraw(
@@ -751,7 +1002,7 @@ export function validateDraw(
   if (!input.value || input.value < 100)
     return { field: 'value', message: 'Add what the item is worth.' };
   if (!input.ticketPrice || input.ticketPrice < 100)
-    return { field: 'ticketPrice', message: 'Set a ticket price of at least 1 coin.' };
+    return { field: 'ticketPrice', message: 'Set a ticket price of at least 1.' };
   if (!input.totalTickets || input.totalTickets < 10)
     return { field: 'totalTickets', message: 'Offer at least 10 tickets.' };
   if (input.totalTickets > 5000)
@@ -765,29 +1016,79 @@ export function validateDraw(
   return null;
 }
 
-export function createDraw(
+function draftDraw(
+  input: CreateDrawInput,
+  showId: string | null,
+  status: Draw['status'],
+  now: number,
+  newSeed: SeedFn,
+): Draw {
+  const problem = validateDraw(input);
+  if (problem) throw new ActionError(problem.message, problem.message);
+  const draw = buildDraw(
+    {
+      ...input,
+      sub: input.sub || input.category,
+      timer: input.timer ?? null,
+      creatorId: ME,
+      showId,
+      status,
+      startsAt: now,
+      endsAt: now + input.durationMinutes * MINUTE,
+      heat: showId ? 1.6 : 2.4,
+    },
+    now,
+    newSeed,
+  );
+  draw.viewers = 40;
+  return draw;
+}
+
+export function createListing(
   world: World,
   input: CreateDrawInput,
   me: Creator,
   newSeed: SeedFn,
 ): { world: World; drawId: string } {
-  const problem = validateDraw(input);
-  if (problem) throw new ActionError(problem.message, problem.message);
-  const now = world.now;
-  const draw = buildDraw(
-    {
-      ...input,
-      creatorId: ME,
-      startsAt: now,
-      endsAt: now + input.durationMinutes * MINUTE,
-      heat: 1.6,
+  const draw = draftDraw(input, null, 'live', world.now, newSeed);
+  return {
+    world: {
+      ...world,
+      creators: { ...world.creators, [ME]: me },
+      draws: { ...world.draws, [draw.id]: draw },
     },
-    now,
-    newSeed,
-  );
-  draw.viewers = 64;
-  const chat = pushChat(world.chat, {
     drawId: draw.id,
+  };
+}
+
+export function createShow(
+  world: World,
+  title: string,
+  items: CreateDrawInput[],
+  me: Creator,
+  newSeed: SeedFn,
+): { world: World; showId: string } {
+  if (items.length === 0)
+    throw new ActionError('Add at least one item.', 'Add an item to your show first.');
+  const now = world.now;
+  const showId = newId('s', now);
+  const drafts = items.map((it, i) =>
+    draftDraw(it, showId, i === 0 ? 'live' : 'queued', now, newSeed),
+  );
+  const show: Show = {
+    id: showId,
+    creatorId: ME,
+    title: title.trim() || `${me.name.split(' ')[0]}’s show`,
+    status: 'live',
+    startsAt: now,
+    viewers: 48,
+    heat: 1.4,
+    drawIds: drafts.map((d) => d.id),
+  };
+  const draws = { ...world.draws };
+  for (const d of drafts) draws[d.id] = d;
+  const chat = pushChat(world.chat, {
+    roomId: showId,
     user: 'Kismo',
     text: 'You’re live. Viewers are joining.',
     ts: now,
@@ -797,10 +1098,11 @@ export function createDraw(
     world: {
       ...world,
       chat,
+      draws,
+      shows: { ...world.shows, [showId]: show },
       creators: { ...world.creators, [ME]: me },
-      draws: { ...world.draws, [draw.id]: draw },
     },
-    drawId: draw.id,
+    showId,
   };
 }
 
@@ -814,7 +1116,7 @@ export function topUp(world: World, amount: Cents): World {
         to: Accounts.me,
         amount,
         kind: 'topup',
-        memo: 'Demo coins',
+        memo: 'Funds added',
       }),
     ),
   };
@@ -844,20 +1146,20 @@ export function setCreatorStatus(
   creatorId: string,
   status: Creator['status'],
 ): World {
-  const c = world.creators[creatorId];
-  if (!c) return world;
+  const cr = world.creators[creatorId];
+  if (!cr) return world;
   return {
     ...world,
     creators: {
       ...world.creators,
-      [creatorId]: { ...c, status, verified: status === 'approved' ? c.verified : false },
+      [creatorId]: { ...cr, status, verified: status === 'approved' ? cr.verified : false },
     },
   };
 }
 
-export function postChat(world: World, drawId: string, user: string, text: string): World {
+export function postChat(world: World, roomId: string, user: string, text: string): World {
   return {
     ...world,
-    chat: pushChat(world.chat, { drawId, user, text, ts: world.now, kind: 'chat' }),
+    chat: pushChat(world.chat, { roomId, user, text, ts: world.now, kind: 'chat' }),
   };
 }

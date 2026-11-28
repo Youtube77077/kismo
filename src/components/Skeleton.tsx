@@ -8,7 +8,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
-import { colors, radius, space } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 
 export function Skeleton({
   width = '100%',
@@ -21,34 +21,26 @@ export function Skeleton({
   r?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { c } = useTheme();
   const reduce = useReducedMotion();
   const o = useSharedValue(0.5);
   useEffect(() => {
-    if (!reduce) o.value = withRepeat(withTiming(1, { duration: 700 }), -1, true);
+    if (!reduce) o.set(withRepeat(withTiming(1, { duration: 700 }), -1, true));
   }, [o, reduce]);
   const anim = useAnimatedStyle(() => ({ opacity: o.value }));
   return (
     <Animated.View
-      style={[{ width, height, borderRadius: r, backgroundColor: colors.surfaceHigh }, anim, style]}
+      style={[{ width, height, borderRadius: r, backgroundColor: c.surfaceHigh }, anim, style]}
     />
   );
 }
 
-export function DrawCardSkeleton() {
+export function TileSkeleton() {
   return (
-    <View
-      accessibilityLabel="Loading draws"
-      style={{
-        backgroundColor: colors.surface,
-        borderRadius: radius.lg,
-        padding: space(1.5),
-        gap: space(1.5),
-      }}
-    >
-      <Skeleton height={190} r={radius.md} />
-      <Skeleton width="70%" height={20} />
-      <Skeleton width="45%" height={14} />
-      <Skeleton height={10} r={radius.pill} />
+    <View accessibilityLabel="Loading" style={{ flex: 1, gap: space(1) }}>
+      <Skeleton height={210} r={radius.md} />
+      <Skeleton width="70%" height={14} />
+      <Skeleton width="40%" height={12} />
     </View>
   );
 }

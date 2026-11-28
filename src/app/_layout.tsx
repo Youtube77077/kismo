@@ -5,7 +5,7 @@ import {
   SpaceGrotesk_700Bold,
   useFonts,
 } from '@expo-google-fonts/space-grotesk';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -24,23 +24,11 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Logo } from '@/components/Logo';
 import { SimulatorDriver } from '@/components/SimulatorDriver';
 import { ToastHost } from '@/components/Toast';
-import { useReady } from '@/services';
+import { useReady, useUser } from '@/services';
 import { useApp } from '@/store';
-import { colors } from '@/theme';
+import { fixed, palettes, ThemeProvider, useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-
-const navTheme = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: colors.bg,
-    card: colors.bg,
-    text: colors.text,
-    border: colors.border,
-    primary: colors.lime,
-  },
-};
 
 function SplashOverlay({ ready }: { ready: boolean }) {
   const [gone, setGone] = useState(false);
@@ -75,6 +63,68 @@ function SplashOverlay({ ready }: { ready: boolean }) {
   );
 }
 
+function Shell({ ready }: { ready: boolean }) {
+  const { scheme, c } = useTheme();
+  const base = scheme === 'light' ? DefaultTheme : DarkTheme;
+  const navTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      background: c.bg,
+      card: c.bg,
+      text: c.text,
+      border: c.border,
+      primary: c.text,
+    },
+  };
+  return (
+    <NavThemeProvider value={navTheme}>
+      <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
+      <View style={[styles.root, { backgroundColor: c.bg }]}>
+        {ready ? (
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: c.bg },
+              animation: 'slide_from_right',
+            }}
+          >
+            <Stack.Screen name="index" options={{ animation: 'none' }} />
+            <Stack.Screen
+              name="onboarding"
+              options={{ animation: 'fade', gestureEnabled: false }}
+            />
+            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+            <Stack.Screen
+              name="live/[id]"
+              options={{
+                animation: 'fade_from_bottom',
+                contentStyle: { backgroundColor: fixed.black },
+              }}
+            />
+            <Stack.Screen
+              name="create"
+              options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
+            />
+          </Stack>
+        ) : null}
+        <SimulatorDriver />
+        <ToastHost />
+        <SplashOverlay ready={ready} />
+      </View>
+    </NavThemeProvider>
+  );
+}
+
+function Themed({ ready }: { ready: boolean }) {
+  const user = useUser();
+  return (
+    <ThemeProvider appearance={user.appearance ?? 'dark'}>
+      <Shell ready={ready} />
+    </ThemeProvider>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     SpaceGrotesk_400Regular,
@@ -94,44 +144,16 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <ThemeProvider value={navTheme}>
-          <StatusBar style="light" />
-          <View style={styles.root}>
-            {ready ? (
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.bg },
-                  animation: 'slide_from_right',
-                }}
-              >
-                <Stack.Screen name="index" options={{ animation: 'none' }} />
-                <Stack.Screen
-                  name="onboarding"
-                  options={{ animation: 'fade', gestureEnabled: false }}
-                />
-                <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-                <Stack.Screen name="draw/[id]" options={{ animation: 'fade_from_bottom' }} />
-                <Stack.Screen
-                  name="create"
-                  options={{ presentation: 'fullScreenModal', animation: 'slide_from_bottom' }}
-                />
-              </Stack>
-            ) : null}
-            <SimulatorDriver />
-            <ToastHost />
-            <SplashOverlay ready={ready} />
-          </View>
-        </ThemeProvider>
+        <Themed ready={ready} />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
+  root: { flex: 1, backgroundColor: palettes.dark.bg },
   splash: {
-    backgroundColor: colors.bg,
+    backgroundColor: fixed.black,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 2000,

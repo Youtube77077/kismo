@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { PackageCheck, Share2, ShieldCheck, Star } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, Share, StyleSheet, View } from 'react-native';
+import { ScrollView, Share, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,12 +16,14 @@ import { Tap } from '@/components/Tap';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { haptics } from '@/lib/haptics';
-import { formatCoins } from '@/lib/money';
+import { formatMoney } from '@/lib/money';
 import { services, useDraws } from '@/services';
 import { ME } from '@/sim/types';
-import { colors, radius, space } from '@/theme';
+import { fixed, makeStyles, radius, space, useTheme } from '@/theme';
 
 export default function WinScreen() {
+  const styles = useStyles();
+  const { c } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const { draws, creators } = useDraws();
@@ -38,7 +40,7 @@ export default function WinScreen() {
           <ErrorState
             title="We can’t find this prize"
             fix="Open My tickets to see your wins."
-            onRetry={() => router.replace('/tickets')}
+            onRetry={() => router.replace('/activity')}
           />
         </View>
       </Screen>
@@ -83,10 +85,10 @@ export default function WinScreen() {
           <ItemImage image={draw.item.images[0]} style={styles.shareImage} />
           <View style={styles.shareBody}>
             <Logo version="wordmark-black" height={22} />
-            <Txt variant="title" color={colors.black} numberOfLines={2}>
+            <Txt variant="title" color={c.inverse} numberOfLines={2}>
               {draw.item.title}
             </Txt>
-            <Txt variant="bodyStrong" color={colors.black}>
+            <Txt variant="bodyStrong" color={c.inverse}>
               Won with ticket #{draw.winningTicket} of {draw.ticketsSold}
             </Txt>
           </View>
@@ -97,7 +99,7 @@ export default function WinScreen() {
           style={styles.shareBtn}
           haptic="tap"
         >
-          <Share2 size={18} color={colors.text} />
+          <Share2 size={18} color={c.text} />
           <Txt variant="bodyStrong">Share your win</Txt>
         </Tap>
 
@@ -106,8 +108,8 @@ export default function WinScreen() {
             <Txt variant="heading">Delivery</Txt>
             <StagePill stage={stage} />
           </View>
-          <Txt variant="caption" color={colors.muted}>
-            Worth {formatCoins(draw.item.value)} · from {creator?.name ?? 'the seller'}. The
+          <Txt variant="caption" color={c.muted}>
+            Worth {formatMoney(draw.item.value)} · from {creator?.name ?? 'the seller'}. The
             seller’s coins are held safely until you confirm it arrived.
           </Txt>
           <DeliveryTimeline draw={draw} />
@@ -137,8 +139,8 @@ export default function WinScreen() {
                 >
                   <Star
                     size={32}
-                    color={colors.text}
-                    fill={rating >= n ? colors.text : 'transparent'}
+                    color={c.text}
+                    fill={rating >= n ? c.text : 'transparent'}
                     strokeWidth={1.8}
                   />
                 </Tap>
@@ -162,8 +164,8 @@ export default function WinScreen() {
           onPress={() => router.push(`/verify/${draw.id}`)}
           style={styles.verify}
         >
-          <ShieldCheck size={16} color={colors.muted} />
-          <Txt variant="caption" color={colors.muted}>
+          <ShieldCheck size={16} color={c.muted} />
+          <Txt variant="caption" color={c.muted}>
             Verify this draw
           </Txt>
         </Tap>
@@ -173,9 +175,9 @@ export default function WinScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   content: { paddingHorizontal: space(2), gap: space(2) },
-  shareCard: { backgroundColor: colors.lime, borderRadius: radius.lg, overflow: 'hidden' },
+  shareCard: { backgroundColor: fixed.lime, borderRadius: radius.lg, overflow: 'hidden' },
   shareImage: { height: 180 },
   shareBody: { padding: space(2.5), gap: space(1) },
   shareBtn: {
@@ -187,7 +189,7 @@ const styles = StyleSheet.create({
     marginTop: -space(1),
   },
   panel: {
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     borderRadius: radius.lg,
     padding: space(2),
     gap: space(1.5),
@@ -202,4 +204,4 @@ const styles = StyleSheet.create({
     gap: 6,
     height: 44,
   },
-});
+}));

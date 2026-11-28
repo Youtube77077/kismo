@@ -1,10 +1,10 @@
 import { CheckCircle2, Info, AlertCircle } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, space } from '@/theme';
+import { makeStyles, radius, space, useTheme } from '@/theme';
 
 import { Txt } from './Txt';
 
@@ -21,6 +21,8 @@ export function toast(title: string, opts: { body?: string; tone?: Tone } = {}) 
 
 export function ToastHost() {
   const insets = useSafeAreaInsets();
+  const { c } = useTheme();
+  const styles = useStyles();
   const [items, setItems] = useState<ToastItem[]>([]);
   useEffect(() => {
     const l = (t: ToastItem) => {
@@ -45,17 +47,13 @@ export function ToastHost() {
             accessibilityLiveRegion="polite"
             accessibilityRole="alert"
           >
-            <Icon
-              size={20}
-              color={t.tone === 'success' ? colors.lime : colors.text}
-              strokeWidth={2.2}
-            />
+            <Icon size={20} color={c.text} strokeWidth={2.2} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt variant="bodyStrong" numberOfLines={2}>
                 {t.title}
               </Txt>
               {t.body ? (
-                <Txt variant="caption" color={colors.muted} numberOfLines={2}>
+                <Txt variant="caption" tone="muted" numberOfLines={2}>
                   {t.body}
                 </Txt>
               ) : null}
@@ -67,22 +65,22 @@ export function ToastHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   host: { position: 'absolute', left: space(2), right: space(2), gap: space(1), zIndex: 1000 },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1.5),
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: c.surface,
     borderRadius: radius.md,
     paddingVertical: space(1.5),
     paddingHorizontal: space(2),
     borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderColor: c.borderStrong,
     shadowColor: '#000',
     shadowOpacity: 0.5,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
-});
+}));

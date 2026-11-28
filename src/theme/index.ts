@@ -1,20 +1,12 @@
 import { Platform } from 'react-native';
 
-export const colors = {
-  bg: '#0B0B0B',
-  surface: '#161616',
-  surfaceHigh: '#232323',
-  border: '#232323',
-  borderStrong: '#333333',
-  muted: '#8A8A8A',
-  text: '#FFFFFF',
-  lime: '#C8FF00',
-  onLime: '#0B0B0B',
-  pink: '#FF2D8A',
-  onPink: '#0B0B0B',
-  scrim: 'rgba(11,11,11,0.72)',
+export { palettes, type Palette } from './palette';
+
+export const fixed = {
   white: '#FFFFFF',
   black: '#0B0B0B',
+  lime: '#C8FF00',
+  pink: '#FF2D8A',
 } as const;
 
 export const fonts = {
@@ -31,12 +23,7 @@ export const fonts = {
 
 export const space = (n: number) => n * 8;
 
-export const radius = {
-  sm: 12,
-  md: 16,
-  lg: 20,
-  pill: 999,
-} as const;
+export const radius = { sm: 12, md: 16, lg: 20, pill: 999 } as const;
 
 export const type = {
   display: { fontFamily: fonts.bold, fontSize: 40, lineHeight: 42, letterSpacing: -1.2 },
@@ -63,7 +50,6 @@ export const motion = {
   base: 220,
   slow: 360,
   spring: { damping: 18, stiffness: 260, mass: 0.7 },
-  softSpring: { damping: 20, stiffness: 140 },
 } as const;
 
-export const hitSlop = { top: 8, bottom: 8, left: 8, right: 8 } as const;
+export { makeStyles, ThemeProvider, ThemeScope, useTheme } from './provider';

@@ -1,98 +1,139 @@
 import { router } from 'expo-router';
-import { Search, SearchX, X } from 'lucide-react-native';
+import { ChevronRight, Search, SearchX, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ListingTile, ShowTile } from '@/components/Cards';
 import { Chip } from '@/components/Chip';
-import { Coins } from '@/components/Coins';
 import { DemoBadge } from '@/components/DemoBadge';
-import { DrawCard, DrawRow } from '@/components/DrawCard';
 import { Logo } from '@/components/Logo';
-import { DrawCardSkeleton, Skeleton } from '@/components/Skeleton';
+import { Money } from '@/components/Money';
+import { TileSkeleton } from '@/components/Skeleton';
 import { EmptyState } from '@/components/StateViews';
 import { Tap } from '@/components/Tap';
 import { Txt } from '@/components/Txt';
-import { categories, categoryLabel } from '@/data/categories';
+import { categories, categoryLabel, subLabel, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { useDraws, useUser, useWallet } from '@/services';
-import type { Category, Draw } from '@/sim/types';
-import { colors, fonts, radius, space } from '@/theme';
+import { currentDrawOf } from '@/sim/engine';
+import type { Draw, Show } from '@/sim/types';
+import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
-type Filter = 'foryou' | 'all' | Category;
+type Filter = 'foryou' | 'all' | CategoryId;
 
-function greeting(now: number, name: string) {
-  const h = new Date(now).getHours();
-  const part =
-    h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  return name ? `${part}, ${name}` : part;
-}
-
-function matches(d: Draw, q: string, creatorName: string) {
+function matches(text: string, q: string) {
   if (!q) return true;
-  const hay =
-    `${d.item.title} ${d.item.detail} ${categoryLabel(d.item.category)} ${creatorName}`.toLowerCase();
+  const hay = text.toLowerCase();
   return q
     .toLowerCase()
     .split(/\s+/)
     .every((w) => hay.includes(w));
 }
 
+function Section({
+  title,
+  onMore,
+  children,
+}: {
+  title: string;
+  onMore?: () => void;
+  children: React.ReactNode;
+}) {
+  const s = useStyles();
+  const { c } = useTheme();
+  return (
+    <View style={{ gap: space(1.5) }}>
+      <View style={s.sectionHead}>
+        <Txt variant="heading">{title}</Txt>
+        {onMore ? (
+          <Tap accessibilityLabel={`See all ${title}`} onPress={onMore} style={s.more}>
+            <Txt variant="caption" tone="muted" style={{ fontFamily: fonts.semibold }}>
+              See all
+            </Txt>
+            <ChevronRight size={16} color={c.muted} />
+          </Tap>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { draws, creators, now } = useDraws();
+  const { width } = useWindowDimensions();
+  const s = useStyles();
+  const { c } = useTheme();
+  const { draws, shows, creators } = useDraws();
   const user = useUser();
   const { balance } = useWallet();
   const [filter, setFilter] = useState<Filter>(user.interests.length ? 'foryou' : 'all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
-
   useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 550);
+    const t = setTimeout(() => setLoading(false), 450);
     return () => clearTimeout(t);
   }, []);
 
-  const { live, soon, finished } = useMemo(() => {
-    const list = Object.values(draws).filter((d) => {
-      const c = creators[d.creatorId];
-      if (!matches(d, query.trim(), c?.name ?? '')) return false;
-      if (filter === 'all') return true;
-      if (filter === 'foryou')
-        return (
-          user.interests.length === 0 ||
-          user.interests.includes(d.item.category) ||
-          d.creatorId === 'me'
-        );
-      return d.item.category === filter;
-    });
-    const rank = (d: Draw) =>
-      (d.creatorId === 'me' ? 2 : 0) +
-      (user.interests.includes(d.item.category) ? 1 : 0) +
-      d.ticketsSold / d.totalTickets;
-    return {
-      live: list
-        .filter((d) => d.status === 'live' || d.status === 'closing' || d.status === 'drawing')
-        .sort((a, b) => rank(b) - rank(a)),
-      soon: list.filter((d) => d.status === 'scheduled').sort((a, b) => a.startsAt - b.startsAt),
-      finished: list
-        .filter((d) => d.status === 'complete')
-        .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
-        .slice(0, 4),
+  const contentW = Math.min(width, 640) - space(4);
+  const tileW = (contentW - space(1.5)) / 2;
+
+  const inFilter = (cat: CategoryId) =>
+    filter === 'all'
+      ? true
+      : filter === 'foryou'
+        ? user.interests.length === 0 || user.interests.includes(cat)
+        : cat === filter;
+
+  const { liveShows, soonShows, ending, forYou } = useMemo(() => {
+    const q = query.trim();
+    const showMatches = (sh: Show) => {
+      const cur = currentDrawOf(sh, draws);
+      const cr = creators[sh.creatorId];
+      const cats = sh.drawIds.map((id) => draws[id]?.item.category).filter(Boolean) as CategoryId[];
+      const text = `${sh.title} ${cr?.name} ${cr?.handle} ${sh.drawIds.map((id) => draws[id]?.item.title).join(' ')} ${cats.map(categoryLabel).join(' ')}`;
+      return matches(text, q) && (cats.some(inFilter) || (cur && inFilter(cur.item.category)));
     };
-  }, [draws, creators, filter, query, user.interests]);
+    const listingMatches = (d: Draw) => {
+      const cr = creators[d.creatorId];
+      return (
+        matches(
+          `${d.item.title} ${d.item.detail} ${categoryLabel(d.item.category)} ${subLabel(d.item.category, d.item.sub)} ${cr?.name} ${cr?.handle}`,
+          q,
+        ) && inFilter(d.item.category)
+      );
+    };
+    const all = Object.values(shows);
+    const listings = Object.values(draws).filter(
+      (d) => d.showId == null && d.status === 'live' && listingMatches(d),
+    );
+    return {
+      liveShows: all
+        .filter((x) => x.status === 'live' && showMatches(x))
+        .sort((a, b) => b.viewers - a.viewers),
+      soonShows: all
+        .filter((x) => x.status === 'scheduled' && showMatches(x))
+        .sort((a, b) => a.startsAt - b.startsAt),
+      ending: [...listings].sort((a, b) => a.endsAt - b.endsAt).slice(0, 8),
+      forYou: [...listings].sort(
+        (a, b) => b.ticketsSold / b.totalTickets - a.ticketsSold / a.totalTickets,
+      ),
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draws, shows, creators, query, filter, user.interests]);
 
   const chips: { id: Filter; label: string }[] = [
     ...(user.interests.length ? [{ id: 'foryou' as const, label: 'For you' }] : []),
     { id: 'all', label: 'All' },
-    ...categories.map((c) => ({ id: c.id, label: c.label })),
+    ...categories.map((x) => ({ id: x.id, label: x.label })),
   ];
-
-  const nothing = live.length + soon.length + finished.length === 0;
+  const nothing = liveShows.length + soonShows.length + forYou.length === 0;
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <View style={styles.header}>
+    <View style={[s.screen, { paddingTop: insets.top }]}>
+      <View style={s.header}>
         <Tap
           accessibilityLabel="Kismo"
           accessibilityHint="Hold to open the admin panel"
@@ -102,50 +143,42 @@ export default function HomeScreen() {
           }}
           delayLongPress={700}
           scaleTo={0.97}
-          style={styles.logoTap}
+          style={s.logo}
           testID="home-logo"
         >
-          <Logo version="wordmark-white" height={24} />
+          <Logo version="wordmark" height={22} />
           <DemoBadge />
         </Tap>
         <Tap
-          accessibilityLabel={`Wallet balance. Open wallet`}
-          onPress={() => router.navigate('/wallet')}
-          style={styles.balance}
+          accessibilityLabel="Your balance. Open profile"
+          onPress={() => router.navigate('/profile')}
+          style={s.balance}
           haptic="tap"
         >
-          <Coins cents={balance} variant="bodyStrong" />
+          <Money cents={balance} variant="bodyStrong" />
         </Tap>
       </View>
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={s.content}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <Txt variant="title" style={styles.greeting} numberOfLines={2}>
-          {greeting(now, user.name.trim())}
-        </Txt>
-
-        <View style={styles.search}>
-          <Search size={18} color={colors.muted} />
+        <View style={s.search}>
+          <Search size={18} color={c.muted} />
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search watches, sneakers, creators"
-            placeholderTextColor={colors.muted}
-            style={styles.searchInput}
-            accessibilityLabel="Search draws"
+            placeholder="Search sneakers, vinyl, watches…"
+            placeholderTextColor={c.muted}
+            style={s.searchInput}
+            accessibilityLabel="Search"
             returnKeyType="search"
             autoCorrect={false}
           />
           {query ? (
-            <Tap
-              accessibilityLabel="Clear search"
-              onPress={() => setQuery('')}
-              style={styles.clear}
-            >
-              <X size={16} color={colors.text} />
+            <Tap accessibilityLabel="Clear search" onPress={() => setQuery('')} style={s.clear}>
+              <X size={16} color={c.text} />
             </Tap>
           ) : null}
         </View>
@@ -153,33 +186,33 @@ export default function HomeScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-          style={styles.chipScroll}
+          contentContainerStyle={s.chips}
+          style={s.chipScroll}
         >
-          {chips.map((c) => (
+          {chips.map((x) => (
             <Chip
-              key={c.id}
-              label={c.label}
-              selected={filter === c.id}
-              onPress={() => setFilter(c.id)}
+              key={x.id}
+              label={x.label}
+              small
+              selected={filter === x.id}
+              onPress={() => setFilter(x.id)}
             />
           ))}
         </ScrollView>
 
         {loading ? (
-          <View style={{ gap: space(2) }}>
-            <Skeleton width={120} height={22} />
-            <DrawCardSkeleton />
-            <DrawCardSkeleton />
+          <View style={{ flexDirection: 'row', gap: space(1.5) }}>
+            <TileSkeleton />
+            <TileSkeleton />
           </View>
         ) : nothing ? (
           <EmptyState
             icon={SearchX}
-            title={query ? `Nothing for “${query.trim()}”` : 'Quiet here right now'}
+            title={query ? `Nothing for “${query.trim()}”` : 'Quiet in this category'}
             body={
               query
                 ? 'Try a shorter word, or look in every category.'
-                : 'New draws start every few minutes.'
+                : 'New shows and listings start every few minutes.'
             }
             action="Show everything"
             onAction={() => {
@@ -189,57 +222,72 @@ export default function HomeScreen() {
           />
         ) : (
           <>
-            {live.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHead}>
-                  <Txt variant="heading">Live now</Txt>
-                  <Txt variant="caption" color={colors.muted}>
-                    {live.length} draw{live.length === 1 ? '' : 's'}
-                  </Txt>
+            {liveShows.length > 0 ? (
+              <Section title="Live now" onMore={() => router.navigate('/lives')}>
+                <View style={s.grid}>
+                  {liveShows.slice(0, 4).map((sh, i) => (
+                    <Animated.View key={sh.id} entering={FadeInDown.delay(i * 40).duration(240)}>
+                      <ShowTile
+                        show={sh}
+                        current={currentDrawOf(sh, draws)}
+                        creator={creators[sh.creatorId]}
+                        width={tileW}
+                      />
+                    </Animated.View>
+                  ))}
                 </View>
-                {live.map((d, i) => (
-                  <Animated.View
-                    key={d.id}
-                    entering={FadeInDown.delay(Math.min(i, 5) * 40).duration(260)}
-                  >
-                    <DrawCard draw={d} creator={creators[d.creatorId]} />
-                  </Animated.View>
-                ))}
-              </View>
+              </Section>
             ) : null}
 
-            {soon.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHead}>
-                  <Txt variant="heading">Starting soon</Txt>
-                </View>
-                {soon.map((d) => (
-                  <DrawRow key={d.id} draw={d} creator={creators[d.creatorId]} />
-                ))}
-              </View>
+            {ending.length > 0 ? (
+              <Section title="Ending soon">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={s.hRow}
+                  style={s.chipScroll}
+                >
+                  {ending.map((d) => (
+                    <ListingTile key={d.id} draw={d} creator={creators[d.creatorId]} width={150} />
+                  ))}
+                </ScrollView>
+              </Section>
             ) : null}
 
-            {finished.length > 0 ? (
-              <View style={styles.section}>
-                <View style={styles.sectionHead}>
-                  <Txt variant="heading">Just won</Txt>
+            {soonShows.length > 0 ? (
+              <Section title="Starting soon">
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={s.hRow}
+                  style={s.chipScroll}
+                >
+                  {soonShows.map((sh) => (
+                    <ShowTile
+                      key={sh.id}
+                      show={sh}
+                      current={currentDrawOf(sh, draws)}
+                      creator={creators[sh.creatorId]}
+                      width={150}
+                    />
+                  ))}
+                </ScrollView>
+              </Section>
+            ) : null}
+
+            {forYou.length > 0 ? (
+              <Section title={filter === 'foryou' ? 'Picked for you' : 'Listings'}>
+                <View style={s.grid}>
+                  {forYou.slice(0, 10).map((d) => (
+                    <ListingTile
+                      key={d.id}
+                      draw={d}
+                      creator={creators[d.creatorId]}
+                      width={tileW}
+                    />
+                  ))}
                 </View>
-                {finished.map((d) => (
-                  <DrawRow
-                    key={d.id}
-                    draw={d}
-                    creator={creators[d.creatorId]}
-                    right={
-                      <View style={{ alignItems: 'flex-end' }}>
-                        <Txt variant="caption" color={colors.muted}>
-                          Ticket
-                        </Txt>
-                        <Txt variant="number">#{d.winningTicket}</Txt>
-                      </View>
-                    }
-                  />
-                ))}
-              </View>
+              </Section>
             ) : null}
           </>
         )}
@@ -248,59 +296,61 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+const useStyles = makeStyles((c) => ({
+  screen: { flex: 1, backgroundColor: c.bg },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: space(2),
-    height: 56,
+    height: 52,
   },
-  logoTap: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingVertical: space(1) },
+  logo: { flexDirection: 'row', alignItems: 'center', gap: space(1), paddingVertical: space(1) },
   balance: {
-    height: 40,
+    height: 38,
     paddingHorizontal: space(1.5),
     borderRadius: radius.pill,
-    backgroundColor: colors.surface,
+    backgroundColor: c.surface,
     justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  content: { paddingHorizontal: space(2), paddingBottom: space(6), gap: space(2) },
-  greeting: { marginTop: space(1) },
+  content: {
+    paddingHorizontal: space(2),
+    paddingBottom: space(6),
+    gap: space(2.5),
+    maxWidth: 640,
+    width: '100%',
+    alignSelf: 'center',
+  },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1),
-    backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    paddingHorizontal: space(1.5),
-    height: 48,
+    backgroundColor: c.surface,
+    borderRadius: radius.pill,
+    paddingHorizontal: space(2),
+    height: 46,
+    marginTop: space(0.5),
   },
   searchInput: {
     flex: 1,
     minWidth: 0,
-    color: colors.text,
+    color: c.text,
     fontFamily: fonts.medium,
     fontSize: 15,
-    height: 48,
+    height: 46,
   },
   clear: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 16,
-    backgroundColor: colors.surfaceHigh,
+    borderRadius: 15,
+    backgroundColor: c.surfaceHigh,
   },
-  chipScroll: { marginHorizontal: -space(2) },
+  chipScroll: { marginHorizontal: -space(2), marginTop: -space(1) },
   chips: { gap: space(1), paddingHorizontal: space(2) },
-  section: { gap: space(1.5) },
-  sectionHead: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    marginTop: space(1),
-  },
-});
+  hRow: { gap: space(1.5), paddingHorizontal: space(2) },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1.5), rowGap: space(2) },
+  sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 2, height: 32 },
+}));

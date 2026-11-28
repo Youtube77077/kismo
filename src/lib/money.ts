@@ -1,33 +1,48 @@
+import { economics } from '@config/economics';
+
 export type Cents = number;
 
-const whole = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-const fraction = new Intl.NumberFormat(undefined, {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+const cache = new Map<string, Intl.NumberFormat>();
+function formatter(decimals: boolean): Intl.NumberFormat {
+  const key = `${economics.currency}-${decimals}`;
+  let f = cache.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: economics.currency,
+      minimumFractionDigits: decimals ? 2 : 0,
+      maximumFractionDigits: decimals ? 2 : 0,
+    });
+    cache.set(key, f);
+  }
+  return f;
+}
+
+const plain = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
 
 export function toCents(units: number): Cents {
   return Math.round(units * 100);
 }
 
-export function formatCoins(cents: Cents, opts: { forceDecimals?: boolean } = {}): string {
-  const negative = cents < 0;
-  const abs = Math.abs(cents);
-  const value = abs / 100;
-  const text =
-    abs % 100 === 0 && !opts.forceDecimals ? whole.format(value) : fraction.format(value);
-  return negative ? `-${text}` : text;
+export function formatMoney(cents: Cents, opts: { forceDecimals?: boolean } = {}): string {
+  const whole = cents % 100 === 0 && !opts.forceDecimals;
+  return formatter(!whole).format(cents / 100);
 }
 
-export function formatCompact(cents: Cents): string {
+export function formatMoneyCompact(cents: Cents): string {
   const value = cents / 100;
-  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`;
-  if (Math.abs(value) >= 10_000) return `${Math.round(value / 1000)}k`;
-  if (Math.abs(value) >= 1_000) return `${(value / 1000).toFixed(1)}k`;
-  return whole.format(Math.round(value));
+  const sym = formatter(false)
+    .formatToParts(0)
+    .find((p) => p.type === 'currency')?.value;
+  const prefix = sym ?? '';
+  const abs = Math.abs(value);
+  if (abs >= 1_000_000) return `${prefix}${(value / 1_000_000).toFixed(1)}M`;
+  if (abs >= 10_000) return `${prefix}${Math.round(value / 1000)}k`;
+  if (abs >= 1_000) return `${prefix}${(value / 1000).toFixed(1)}k`;
+  return formatter(false).format(Math.round(value));
 }
 
 export function formatCount(n: number): string {
   if (n >= 10_000) return `${(n / 1000).toFixed(n >= 100_000 ? 0 : 1)}k`;
-  return whole.format(n);
+  return plain.format(n);
 }

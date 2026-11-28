@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { colors, radius } from '@/theme';
+import { radius, makeStyles } from '@/theme';
 
 type Props = {
   steps: number[];
@@ -15,6 +15,7 @@ type Props = {
 };
 
 export function Slider({ steps, value, onChange, label, format }: Props) {
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const index = Math.max(0, steps.indexOf(value));
   const x = useSharedValue(0);
@@ -87,15 +88,15 @@ export function Slider({ steps, value, onChange, label, format }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((c) => ({
   hit: { height: 44, justifyContent: 'center' },
   track: {
     height: 8,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceHigh,
+    backgroundColor: c.surfaceHigh,
     overflow: 'hidden',
   },
-  fill: { height: 8, backgroundColor: colors.lime },
+  fill: { height: 8, backgroundColor: c.lime },
   ticks: {
     position: 'absolute',
     left: 0,
@@ -104,17 +105,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 1,
   },
-  tick: { width: 2, height: 14, backgroundColor: colors.borderStrong, borderRadius: 1 },
+  tick: { width: 2, height: 14, backgroundColor: c.borderStrong, borderRadius: 1 },
   thumb: {
     position: 'absolute',
     left: 0,
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: colors.white,
+    backgroundColor: c.text,
     shadowColor: '#000',
     shadowOpacity: 0.4,
     shadowRadius: 6,
     elevation: 4,
   },
-});
+}));

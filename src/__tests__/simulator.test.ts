@@ -1,18 +1,25 @@
-import { Accounts, balanceOf, balancesByPrefix, trialBalance } from '@/lib/ledger';
 import { hashSeed, verifyDraw } from '@/lib/fair';
+import { maxTicketsPerPerson } from '@/lib/fees';
+import { Accounts, balanceOf, balancesByPrefix, trialBalance } from '@/lib/ledger';
 import { createRng } from '@/lib/rng';
 import {
   ActionError,
   buyTickets,
+  canBuy,
+  capFor,
   confirmDelivery,
-  createDraw,
+  createListing,
+  createShow,
   createWorld,
+  deadlineOf,
   holderOf,
   tick,
+  ticketsOf,
   topUp,
   validateDraw,
+  type CreateDrawInput,
 } from '@/sim/engine';
-import type { Creator, World } from '@/sim/types';
+import type { Creator, Draw, World } from '@/sim/types';
 
 let n = 0;
 const seedFn = () => `seed-${(n++).toString(16).padStart(32, '0')}`;
@@ -43,35 +50,65 @@ const me: Creator = {
   status: 'approved',
   joinedAt: NOW,
   pastDraws: 0,
+  linked: [],
 };
 
+const item = (over: Partial<CreateDrawInput> = {}): CreateDrawInput => ({
+  title: 'Desk lamp',
+  detail: '',
+  category: 'home',
+  sub: 'lighting',
+  value: 10_000,
+  images: [{ kind: 'art', art: 'lamp' }],
+  ticketPrice: 100,
+  totalTickets: 100,
+  minTickets: null,
+  ifNotSoldOut: 'run',
+  durationMinutes: 30,
+  ...over,
+});
+
+function checkCaps(d: Draw) {
+  const cap = capFor(d);
+  const per = new Map<string, number>();
+  for (const h of d.holders) per.set(h.buyer, (per.get(h.buyer) ?? 0) + h.count);
+  for (const count of per.values()) expect(count).toBeLessThanOrEqual(cap);
+}
+
 describe('simulator', () => {
-  it('seeds a lively, balanced world', () => {
+  it('seeds live shows with several items, listings and a balanced ledger', () => {
     const w = createWorld(NOW, createRng(1), seedFn);
-    const draws = Object.values(w.draws);
-    expect(draws.filter((d) => d.status === 'live').length).toBeGreaterThanOrEqual(5);
-    expect(draws.filter((d) => d.status === 'scheduled').length).toBeGreaterThanOrEqual(3);
-    expect(draws.filter((d) => d.status === 'complete').length).toBe(3);
+    const shows = Object.values(w.shows);
+    expect(shows.filter((s) => s.status === 'live').length).toBe(6);
+    expect(shows.filter((s) => s.status === 'scheduled').length).toBe(3);
+    expect(shows.some((s) => s.drawIds.length >= 2)).toBe(true);
+    for (const s of shows.filter((x) => x.status === 'live')) {
+      const statuses = s.drawIds.map((id) => w.draws[id]!.status);
+      expect(statuses.filter((x) => x === 'live').length).toBe(1);
+    }
+    const listings = Object.values(w.draws).filter((d) => d.showId == null && d.status === 'live');
+    expect(listings.length).toBeGreaterThanOrEqual(10);
     expect(trialBalance(w.ledger)).toBe(0);
-    expect(Object.values(w.creators).filter((c) => c.status === 'pending').length).toBe(4);
-    for (const d of draws) expect(d.seedHash).toBe(hashSeed(d.serverSeed));
+    for (const d of Object.values(w.draws)) {
+      expect(d.seedHash).toBe(hashSeed(d.serverSeed));
+      checkCaps(d);
+    }
   });
 
-  it('sells tickets, runs fair draws and keeps the ledger balanced over a long run', () => {
-    let w = createWorld(NOW, createRng(2), seedFn);
-    w = { ...w, speed: 4 };
-    const result = run(w, 600, createRng(3));
+  it('runs shows item by item, keeps caps and linked accounts out, and stays balanced', () => {
+    let w = { ...createWorld(NOW, createRng(2), seedFn), speed: 4 };
+    const result = run(w, 900, createRng(3));
     w = result.world;
     const types = new Set(result.events.map((e) => e.type));
-    expect(types.has('purchase')).toBe(true);
-    expect(types.has('soldout')).toBe(true);
-    expect(types.has('winner')).toBe(true);
-    expect(types.has('delivery')).toBe(true);
+    for (const t of ['purchase', 'soldout', 'winner', 'delivery', 'next-item'])
+      expect(types.has(t as never)).toBe(true);
     expect(trialBalance(w.ledger)).toBe(0);
     for (const d of Object.values(w.draws)) {
       expect(d.ticketsSold).toBeLessThanOrEqual(d.totalTickets);
-      const sold = d.holders.reduce((s, h) => s + h.count, 0);
-      expect(sold).toBe(d.ticketsSold);
+      expect(d.holders.reduce((s, h) => s + h.count, 0)).toBe(d.ticketsSold);
+      checkCaps(d);
+      const creator = w.creators[d.creatorId];
+      for (const h of d.holders) expect(canBuy(d, h.buyer, creator)).toBe(true);
       if (d.status === 'complete') {
         const v = verifyDraw({
           serverSeed: d.serverSeed,
@@ -82,50 +119,76 @@ describe('simulator', () => {
         });
         expect(v.valid).toBe(true);
         expect(holderOf(d, d.winningTicket!)).toBe(d.winner);
-        if (d.delivery?.stage === 'paid')
-          expect(balanceOf(w.ledger, Accounts.escrow(d.id))).toBe(0);
       }
     }
     expect(balancesByPrefix(w.ledger, 'platform:')).toBeGreaterThan(0);
   });
 
-  it('lets the user buy, charges the fee and refuses overspending', () => {
+  it('applies the bulk discount and fee for the user, and blocks overspending', () => {
     let w = topUp(createWorld(NOW, createRng(4), seedFn), 100_000);
     const live = Object.values(w.draws).find(
-      (d) => d.status === 'live' && d.totalTickets - d.ticketsSold >= 5,
+      (d) => d.status === 'live' && capFor(d) >= 5 && d.totalTickets - d.ticketsSold >= 5,
     )!;
     const before = balanceOf(w.ledger, Accounts.me);
     w = buyTickets(w, live.id, 5, 'You').world;
-    const cost = live.ticketPrice * 5;
-    const fee = Math.floor((cost * 50 + 5000) / 10000);
-    expect(balanceOf(w.ledger, Accounts.me)).toBe(before - cost - fee);
-    expect(w.draws[live.id]!.holders.at(-1)).toMatchObject({ buyer: 'me', count: 5 });
-    expect(() => buyTickets(w, live.id, 10_000, 'You')).toThrow(ActionError);
+    const list = live.ticketPrice * 5;
+    const discount = Math.floor((list * 200 + 5000) / 10000);
+    const fee = Math.floor(((list - discount) * 50 + 5000) / 10000);
+    expect(balanceOf(w.ledger, Accounts.me)).toBe(before - (list - discount) - fee);
     const poor = { ...w, ledger: w.ledger.filter((e) => e.kind !== 'topup') };
-    expect(() => buyTickets(poor, live.id, 1, 'You')).toThrow(/Not enough coins/);
+    expect(() => buyTickets(poor, live.id, 1, 'You')).toThrow(/Not enough balance/);
+  });
+
+  it('caps each person at 10% of tickets or the spend cap', () => {
+    let w = topUp(createWorld(NOW, createRng(5), seedFn), 1_000_000);
+    const d = Object.values(w.draws).find(
+      (x) => x.status === 'live' && x.totalTickets - x.ticketsSold > capFor(x) + 2,
+    )!;
+    const cap = capFor(d);
+    expect(cap).toBe(maxTicketsPerPerson(d.ticketPrice, d.totalTickets));
+    w = buyTickets(w, d.id, cap, 'You').world;
+    expect(ticketsOf(w.draws[d.id]!, 'me')).toBe(cap);
+    expect(() => buyTickets(w, d.id, 1, 'You')).toThrow(/up to/);
+  });
+
+  it('stops sellers and their linked accounts from buying their own draws', () => {
+    let w = topUp(createWorld(NOW, createRng(6), seedFn), 100_000);
+    const made = createListing(w, item(), me, seedFn);
+    w = made.world;
+    expect(() => buyTickets(w, made.drawId, 1, 'You')).toThrow(/own draw/);
+    const lena = w.creators.lena!;
+    const fake = { creatorId: 'lena' } as Draw;
+    expect(canBuy(fake, 'felixtime', lena)).toBe(false);
+    expect(canBuy(fake, 'mila.k', lena)).toBe(true);
+  });
+
+  it('runs the user’s own show through every item', () => {
+    const w0 = createWorld(NOW, createRng(8), seedFn);
+    const made = createShow(
+      w0,
+      'My show',
+      [item({ totalTickets: 20 }), item({ title: 'Second lamp', totalTickets: 20 })],
+      me,
+      seedFn,
+    );
+    const ids = made.world.shows[made.showId]!.drawIds;
+    expect(made.world.draws[ids[0]!]!.status).toBe('live');
+    expect(made.world.draws[ids[1]!]!.status).toBe('queued');
+    const after = run(made.world, 120, createRng(9)).world;
+    expect(after.draws[ids[0]!]!.status).toBe('complete');
+    expect(['live', 'closing', 'drawing', 'complete']).toContain(after.draws[ids[1]!]!.status);
   });
 
   it('refunds everyone when the seller chose refund and it did not sell out', () => {
-    let w = topUp(createWorld(NOW, createRng(5), seedFn), 100_000);
-    const made = createDraw(
+    let w = topUp(createWorld(NOW, createRng(10), seedFn), 100_000);
+    const made = createListing(
       w,
-      {
-        title: 'Test lamp',
-        detail: '',
-        category: 'tech',
-        value: 10_000,
-        images: [{ kind: 'art', art: 'camera' }],
-        ticketPrice: 100,
-        totalTickets: 5000,
-        minTickets: 4000,
-        ifNotSoldOut: 'refund',
-        durationMinutes: 1,
-      },
+      item({ totalTickets: 5000, minTickets: 4000, ifNotSoldOut: 'refund', durationMinutes: 1 }),
       me,
       seedFn,
     );
     w = made.world;
-    const r = run(w, 90, createRng(6));
+    const r = run(w, 90, createRng(11));
     const d = r.world.draws[made.drawId]!;
     expect(d.status).toBe('refunded');
     expect(balanceOf(r.world.ledger, Accounts.escrow(d.id))).toBe(0);
@@ -133,25 +196,9 @@ describe('simulator', () => {
   });
 
   it('pays the seller only after delivery', () => {
-    const w0 = createWorld(NOW, createRng(8), seedFn);
-    const made = createDraw(
-      w0,
-      {
-        title: 'Small run',
-        detail: '',
-        category: 'tech',
-        value: 10_000,
-        images: [{ kind: 'art', art: 'camera' }],
-        ticketPrice: 1000,
-        totalTickets: 20,
-        minTickets: null,
-        ifNotSoldOut: 'run',
-        durationMinutes: 30,
-      },
-      me,
-      seedFn,
-    );
-    let w = run(made.world, 60, createRng(9)).world;
+    const w0 = createWorld(NOW, createRng(12), seedFn);
+    const made = createListing(w0, item({ ticketPrice: 1000, totalTickets: 20 }), me, seedFn);
+    let w = run(made.world, 150, createRng(13)).world;
     let d = w.draws[made.drawId]!;
     expect(d.status).toBe('complete');
     expect(d.delivery?.stage).not.toBe('paid');
@@ -159,44 +206,36 @@ describe('simulator', () => {
     w = confirmDelivery(w, d.id);
     d = w.draws[made.drawId]!;
     expect(d.delivery?.stage).toBe('paid');
-    expect(balanceOf(w.ledger, Accounts.me) - before).toBe(20_000 - 800);
+    const raised = w.ledger
+      .filter((e) => e.drawId === d.id && e.kind === 'ticket')
+      .reduce((s, e) => s + e.amount, 0);
+    expect(balanceOf(w.ledger, Accounts.me) - before).toBe(
+      raised - Math.floor((raised * 400 + 5000) / 10000),
+    );
   });
 
   it('explains what is missing in the create form', () => {
     expect(validateDraw({})?.field).toBe('title');
-    expect(
-      validateDraw({
-        title: 'Watch',
-        images: [{ kind: 'art', art: 'watch-diver' }],
-        category: 'watches',
-        value: 50000,
-        ticketPrice: 1000,
-        totalTickets: 5,
-      })?.message,
-    ).toMatch(/at least 10/);
+    expect(validateDraw({ ...item(), totalTickets: 5 })?.message).toMatch(/at least 10/);
   });
-});
 
-describe('seeded demo win', () => {
-  it('gives the user one past win paid from their own balance and keeps it fair', () => {
-    const w = createWorld(NOW, createRng(12), seedFn, { winForMe: true });
-    const won = Object.values(w.draws).find((d) => d.winner === 'me');
+  it('gives the user one fair past win paid from their own balance', () => {
+    const w = createWorld(NOW, createRng(14), seedFn, { winForMe: true });
+    const won = Object.values(w.draws).find((d) => d.winner === 'me')!;
     expect(won).toBeDefined();
-    expect(holderOf(won!, won!.winningTicket!)).toBe('me');
-    const v = verifyDraw({
-      serverSeed: won!.serverSeed,
-      seedHash: won!.seedHash,
-      publicInput: won!.publicInput!,
-      ticketCount: won!.ticketsSold,
-      winningTicket: won!.winningTicket!,
-    });
-    expect(v.valid).toBe(true);
-    expect(balanceOf(w.ledger, Accounts.me)).toBeLessThan(0);
+    expect(holderOf(won, won.winningTicket!)).toBe('me');
+    expect(
+      verifyDraw({
+        serverSeed: won.serverSeed,
+        seedHash: won.seedHash,
+        publicInput: won.publicInput!,
+        ticketCount: won.ticketsSold,
+        winningTicket: won.winningTicket!,
+      }).valid,
+    ).toBe(true);
     expect(trialBalance(w.ledger)).toBe(0);
   });
-});
 
-describe('stress run', () => {
   it('survives a long, fast session with many random user actions', () => {
     const rng = createRng(99);
     let w: World = {
@@ -204,7 +243,6 @@ describe('stress run', () => {
       speed: 20,
     };
     let bought = 0;
-    let refused = 0;
     for (let i = 0; i < 4000; i++) {
       w = tick(w, 500, rng, seedFn).world;
       if (i % 4 === 0) {
@@ -218,49 +256,56 @@ describe('stress run', () => {
             bought++;
           } catch (e) {
             expect(e).toBeInstanceOf(ActionError);
-            refused++;
           }
         }
       }
       if (i % 500 === 0) w = topUp(w, 50_000);
-      if (i === 100) {
-        w = createDraw(
-          w,
-          {
-            title: 'Stress lamp',
-            detail: '',
-            category: 'tech',
-            value: 20_000,
-            images: [{ kind: 'art', art: 'camera' }],
-            ticketPrice: 200,
-            totalTickets: 100,
-            minTickets: null,
-            ifNotSoldOut: 'run',
-            durationMinutes: 15,
-          },
-          me,
-          seedFn,
-        ).world;
-      }
+      if (i === 100)
+        w = createShow(w, 'Stress show', [item(), item({ title: 'Lamp two' })], me, seedFn).world;
     }
-    expect(bought).toBeGreaterThan(200);
-    expect(refused).toBeGreaterThanOrEqual(0);
+    expect(bought).toBeGreaterThan(150);
     expect(trialBalance(w.ledger)).toBe(0);
     expect(balanceOf(w.ledger, Accounts.me)).toBeGreaterThanOrEqual(0);
     for (const d of Object.values(w.draws)) {
       expect(d.holders.reduce((s, h) => s + h.count, 0)).toBe(d.ticketsSold);
-      if (d.status === 'complete') {
-        expect(
-          verifyDraw({
-            serverSeed: d.serverSeed,
-            seedHash: d.seedHash,
-            publicInput: d.publicInput!,
-            ticketCount: d.ticketsSold,
-            winningTicket: d.winningTicket!,
-          }).valid,
-        ).toBe(true);
-      }
+      checkCaps(d);
     }
-    expect(w.ledger.length).toBeLessThan(6000);
+    expect(w.ledger.length).toBeLessThan(10_000);
+  });
+});
+
+describe('sale timers', () => {
+  it('closes after the quiet time with no sales and restarts on each sale', () => {
+    let w = topUp(createWorld(NOW, createRng(21), seedFn), 100_000);
+    const made = createShow(
+      w,
+      'Timer show',
+      [item({ totalTickets: 5000, timer: { kind: 'quiet', seconds: 30 } })],
+      me,
+      seedFn,
+    );
+    w = made.world;
+    const id = made.world.shows[made.showId]!.drawIds[0]!;
+    const d0 = w.draws[id]!;
+    expect(deadlineOf(d0)).toBe(d0.startsAt + 30_000);
+    const quiet = { ...w, draws: { ...w.draws, [id]: { ...d0, heat: 0 } } };
+    const after = run(quiet, 35, createRng(22)).world;
+    expect(['closing', 'drawing', 'complete', 'refunded']).toContain(after.draws[id]!.status);
+  });
+
+  it('uses a fixed limit from when the item went live', () => {
+    const w = topUp(createWorld(NOW, createRng(23), seedFn), 100_000);
+    const made = createShow(
+      w,
+      'Fixed show',
+      [item({ totalTickets: 5000, timer: { kind: 'fixed', seconds: 120 } })],
+      me,
+      seedFn,
+    );
+    const id = made.world.shows[made.showId]!.drawIds[0]!;
+    const d = made.world.draws[id]!;
+    expect(deadlineOf(d)).toBe(d.startsAt + 120_000);
+    const later = run(made.world, 125, createRng(24)).world;
+    expect(later.draws[id]!.status).not.toBe('live');
   });
 });

@@ -1,4 +1,5 @@
 import type { Category } from '@/sim/types';
+import type { Appearance } from '@/theme/provider';
 
 export type Goal = 'win' | 'sell' | 'both';
 
@@ -15,6 +16,7 @@ export type UserProfile = {
   name: string;
   interests: Category[];
   goal: Goal;
+  appearance: Appearance;
   follows: string[];
   saferPlay: SaferPlay;
   seenDraws: string[];
@@ -27,10 +29,11 @@ export const defaultUser: UserProfile = {
   name: '',
   interests: [],
   goal: 'win',
+  appearance: 'dark',
   follows: [],
   saferPlay: { dailyLimit: null, coolOffUntil: null, selfExcluded: false, reminders: true },
   seenDraws: [],
   celebrated: [],
 };
 
-export const STARTING_COINS = 100_000;
+export { economics } from '@config/economics';

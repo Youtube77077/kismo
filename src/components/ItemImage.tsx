@@ -11,7 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import type { ImageRef } from '@/sim/types';
-import { colors } from '@/theme';
+import { useTheme } from '@/theme';
 
 import { ItemArt } from './ItemArt';
 
@@ -23,6 +23,7 @@ type Props = {
 };
 
 export function ItemImage({ image, style, animated, label }: Props) {
+  const { c } = useTheme();
   const reduce = useReducedMotion();
   const t = useSharedValue(0);
   useEffect(() => {
@@ -42,7 +43,7 @@ export function ItemImage({ image, style, animated, label }: Props) {
     ],
   }));
   const content = !image ? (
-    <View style={styles.placeholder} />
+    <View style={{ flex: 1, backgroundColor: c.surfaceHigh }} />
   ) : image.kind === 'art' ? (
     <ItemArt art={image.art} />
   ) : (
@@ -68,6 +69,5 @@ export function ItemImage({ image, style, animated, label }: Props) {
 }
 
 const styles = StyleSheet.create({
-  box: { overflow: 'hidden', backgroundColor: colors.surface },
-  placeholder: { flex: 1, backgroundColor: colors.surfaceHigh },
+  box: { overflow: 'hidden' },
 });

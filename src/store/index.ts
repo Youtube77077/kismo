@@ -9,7 +9,7 @@ import * as engine from '@/sim/engine';
 import { ME, type Creator, type SimEvent, type World } from '@/sim/types';
 
 import { storage } from './storage';
-import { defaultUser, STARTING_COINS, type UserProfile } from './user';
+import { defaultUser, economics, type UserProfile } from './user';
 
 export const newSeed = () => seedFromBytes(Crypto.getRandomBytes(32));
 
@@ -25,9 +25,9 @@ function freshWorld(now = Date.now()): World {
         ts: now - 2 * HOUR_MS,
         from: Accounts.mint,
         to: Accounts.me,
-        amount: STARTING_COINS,
+        amount: economics.startingBalance,
         kind: 'topup',
-        memo: 'Welcome coins',
+        memo: 'Demo balance',
       }),
     ),
   };
@@ -51,14 +51,15 @@ export type AppState = {
   setHydrated: () => void;
   step: (realDtMs: number) => void;
   setSpeed: (speed: number) => void;
-  focus: (drawId: string | null) => void;
+  focus: (roomId: string | null) => void;
   updateUser: (patch: Partial<UserProfile>) => void;
   buy: (drawId: string, quantity: number) => void;
-  create: (input: engine.CreateDrawInput) => string;
+  createListing: (input: engine.CreateDrawInput) => string;
+  createShow: (title: string, items: engine.CreateDrawInput[]) => string;
   topUp: (amount: number) => void;
   confirmDelivery: (drawId: string) => void;
   setCreatorStatus: (id: string, status: Creator['status']) => void;
-  chat: (drawId: string, text: string) => void;
+  chat: (roomId: string, text: string) => void;
   resetDemo: () => void;
 };
 
@@ -81,6 +82,7 @@ function meAsCreator(user: UserProfile, now: number): Creator {
     status: 'approved',
     joinedAt: now,
     pastDraws: 0,
+    linked: [],
   };
 }
 
@@ -97,7 +99,7 @@ export const useApp = create<AppState>()(
         emit(events);
       },
       setSpeed: (speed) => set((s) => ({ world: { ...s.world, speed } })),
-      focus: (drawId) => set((s) => ({ world: { ...s.world, focusedDrawId: drawId } })),
+      focus: (roomId) => set((s) => ({ world: { ...s.world, focusedId: roomId } })),
       updateUser: (patch) => set((s) => ({ user: { ...s.user, ...patch } })),
       buy: (drawId, quantity) => {
         const { world, events } = engine.buyTickets(
@@ -109,9 +111,9 @@ export const useApp = create<AppState>()(
         set({ world });
         emit(events);
       },
-      create: (input) => {
+      createListing: (input) => {
         const { world, user } = get();
-        const result = engine.createDraw(
+        const result = engine.createListing(
           world,
           input,
           world.creators[ME] ?? meAsCreator(user, world.now),
@@ -120,19 +122,35 @@ export const useApp = create<AppState>()(
         set({ world: result.world });
         return result.drawId;
       },
+      createShow: (title, items) => {
+        const { world, user } = get();
+        const result = engine.createShow(
+          world,
+          title,
+          items,
+          world.creators[ME] ?? meAsCreator(user, world.now),
+          newSeed,
+        );
+        set({ world: result.world });
+        return result.showId;
+      },
       topUp: (amount) => set((s) => ({ world: engine.topUp(s.world, amount) })),
       confirmDelivery: (drawId) => set((s) => ({ world: engine.confirmDelivery(s.world, drawId) })),
       setCreatorStatus: (id, status) =>
         set((s) => ({ world: engine.setCreatorStatus(s.world, id, status) })),
       chat: (drawId, text) =>
         set((s) => ({ world: engine.postChat(s.world, drawId, displayName(s.user), text) })),
-      resetDemo: () => set({ world: freshWorld(), user: defaultUser }),
+      resetDemo: () =>
+        set((s) => ({
+          world: freshWorld(),
+          user: { ...defaultUser, appearance: s.user.appearance },
+        })),
     }),
     {
       name: 'kismo-demo',
       version: engine.WORLD_VERSION,
       storage,
-      partialize: (s) => ({ user: s.user, world: { ...s.world, chat: {}, focusedDrawId: null } }),
+      partialize: (s) => ({ user: s.user, world: { ...s.world, chat: {}, focusedId: null } }),
       migrate: () => ({ user: defaultUser, world: freshWorld() }) as unknown as AppState,
       merge: (persisted, current) => {
         const p = persisted as Partial<AppState> | undefined;
@@ -145,7 +163,7 @@ export const useApp = create<AppState>()(
             ...p.user,
             saferPlay: { ...defaultUser.saferPlay, ...p.user?.saferPlay },
           },
-          world: { ...p.world, now: Math.max(p.world.now, now), chat: {}, focusedDrawId: null },
+          world: { ...p.world, now: Math.max(p.world.now, now), chat: {}, focusedId: null },
         };
       },
       onRehydrateStorage: () => (state) => state?.setHydrated(),
