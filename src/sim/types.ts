@@ -86,6 +86,7 @@ export type Show = {
   viewers: number;
   heat: number;
   drawIds: string[];
+  nextCountdown: boolean;
 };
 
 export type Draw = {

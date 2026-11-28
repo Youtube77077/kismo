@@ -47,6 +47,7 @@ export function CreatorLine({
 }
 
 export const ShowTile = memo(function ShowTile({
+  next,
   show,
   current,
   creator,
@@ -54,6 +55,7 @@ export const ShowTile = memo(function ShowTile({
 }: {
   show: Show;
   current: Draw | undefined;
+  next?: Draw;
   creator: Creator | undefined;
   width: number;
 }) {
@@ -91,17 +93,28 @@ export const ShowTile = memo(function ShowTile({
           {show.title}
         </Txt>
         {current ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            {live ? <View style={s.sellDot} /> : null}
             <Money cents={current.ticketPrice} variant="caption" color={fixed.lime} />
             <Txt
               variant="caption"
-              color="rgba(255,255,255,0.8)"
+              color="rgba(255,255,255,0.85)"
               numberOfLines={1}
               style={{ flexShrink: 1 }}
             >
-              · {current.item.title}
+              {live ? `Selling now · ${current.item.title}` : current.item.title}
             </Txt>
           </View>
+        ) : null}
+        {next && live ? (
+          <Txt
+            variant="label"
+            color="rgba(255,255,255,0.6)"
+            numberOfLines={1}
+            style={{ letterSpacing: 0.3 }}
+          >
+            NEXT · {next.item.title}
+          </Txt>
         ) : null}
       </View>
     </Tap>
@@ -232,4 +245,5 @@ const useStyles = makeStyles((c) => ({
   },
   thumb: { width: 64, height: 64, borderRadius: radius.sm },
   label: { fontFamily: fonts.bold },
+  sellDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: fixed.pink },
 }));

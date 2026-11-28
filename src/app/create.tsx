@@ -72,6 +72,14 @@ const LISTING_DURATIONS = [
   { label: '3 hours', minutes: 180 },
 ];
 
+function move<T>(list: T[], i: number, dir: -1 | 1): T[] {
+  const j = i + dir;
+  if (j < 0 || j >= list.length) return list;
+  const next = [...list];
+  [next[i], next[j]] = [next[j]!, next[i]!];
+  return next;
+}
+
 function parseAmount(text: string): number {
   const n = Number(text.replace(',', '.').replace(/[^0-9.]/g, ''));
   return Number.isFinite(n) ? n : 0;
@@ -135,6 +143,7 @@ export default function CreateScreen() {
   const [more, setMore] = useState(false);
   const [minimum, setMinimum] = useState('');
   const [ifNotSoldOut, setIfNotSoldOut] = useState<'refund' | 'run'>('run');
+  const [nextCountdown, setNextCountdown] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<keyof CreateDrawInput, string>>>({});
   const [busy, setBusy] = useState(false);
 
@@ -246,7 +255,7 @@ export default function CreateScreen() {
     }
     setBusy(true);
     try {
-      const id = await services.draws.createShow(showTitle, items);
+      const id = await services.draws.createShow(showTitle, items, { nextCountdown });
       haptics.success();
       toast('You’re live!', {
         body: `${items.length} item${items.length > 1 ? 's' : ''} in your show.`,
@@ -359,6 +368,26 @@ export default function CreateScreen() {
                         {formatMoney(q.ticketPrice)} × {q.totalTickets} · {timerText(q.timer)}
                       </Txt>
                     </View>
+                    <View style={s.moveCol}>
+                      <Tap
+                        accessibilityLabel={`Move ${q.title} earlier`}
+                        disabled={i === 0}
+                        onPress={() => setQueue((all) => move(all, i, -1))}
+                        style={[s.moveBtn, i === 0 && { opacity: 0.3 }]}
+                        haptic="tap"
+                      >
+                        <ChevronUp size={16} color={c.text} />
+                      </Tap>
+                      <Tap
+                        accessibilityLabel={`Move ${q.title} later`}
+                        disabled={i === queue.length - 1}
+                        onPress={() => setQueue((all) => move(all, i, 1))}
+                        style={[s.moveBtn, i === queue.length - 1 && { opacity: 0.3 }]}
+                        haptic="tap"
+                      >
+                        <ChevronDown size={16} color={c.text} />
+                      </Tap>
+                    </View>
                     <Tap
                       accessibilityLabel={`Remove ${q.title}`}
                       onPress={() => setQueue((all) => all.filter((_, j) => j !== i))}
@@ -371,6 +400,32 @@ export default function CreateScreen() {
               </View>
             ) : null}
           </>
+        ) : null}
+
+        {mode === 'show' ? (
+          <Field
+            label="Up next countdown"
+            hint={
+              nextCountdown
+                ? 'Viewers see when your next item starts, if the current item has a time limit.'
+                : 'Viewers only see what’s up next, without a time.'
+            }
+          >
+            <View style={s.wrap}>
+              <Chip
+                small
+                label="Show when it starts"
+                selected={nextCountdown}
+                onPress={() => setNextCountdown(true)}
+              />
+              <Chip
+                small
+                label="Just show what’s next"
+                selected={!nextCountdown}
+                onPress={() => setNextCountdown(false)}
+              />
+            </View>
+          </Field>
         ) : null}
 
         <View style={s.formCard}>
@@ -732,6 +787,16 @@ const useStyles = makeStyles((c) => ({
     padding: space(1),
   },
   queuedThumb: { width: 44, height: 44, borderRadius: radius.sm },
+  moveCol: { gap: 2 },
+  moveBtn: {
+    width: 32,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   remove: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
   formCard: {
     gap: space(2.5),

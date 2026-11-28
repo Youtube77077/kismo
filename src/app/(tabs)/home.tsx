@@ -17,7 +17,7 @@ import { Txt } from '@/components/Txt';
 import { categories, categoryLabel, subLabel, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { useDraws, useUser, useWallet } from '@/services';
-import { currentDrawOf } from '@/sim/engine';
+import { currentDrawOf, nextItemOf } from '@/sim/engine';
 import type { Draw, Show } from '@/sim/types';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
@@ -230,6 +230,7 @@ export default function HomeScreen() {
                       <ShowTile
                         show={sh}
                         current={currentDrawOf(sh, draws)}
+                        next={nextItemOf(sh, draws)}
                         creator={creators[sh.creatorId]}
                         width={tileW}
                       />
@@ -267,6 +268,7 @@ export default function HomeScreen() {
                       key={sh.id}
                       show={sh}
                       current={currentDrawOf(sh, draws)}
+                      next={nextItemOf(sh, draws)}
                       creator={creators[sh.creatorId]}
                       width={150}
                     />

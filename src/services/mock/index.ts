@@ -49,10 +49,12 @@ export const draws: DrawService = {
     await latency();
     return useApp.getState().createListing(input);
   },
-  createShow: async (title, items) => {
+  createShow: async (title, items, opts) => {
     await latency();
-    return useApp.getState().createShow(title, items);
+    return useApp.getState().createShow(title, items, opts);
   },
+  moveItem: (showId, drawId, direction) => useApp.getState().moveItem(showId, drawId, direction),
+  setNextCountdown: (showId, on) => useApp.getState().setNextCountdown(showId, on),
   postChat: async (roomId, text) => {
     useApp.getState().chat(roomId, text);
   },
@@ -110,6 +112,15 @@ function transactionsFor(ledger: readonly Entry[], drawMap: Record<string, Draw>
         title,
         drawId: e.drawId,
       });
+    } else if (e.kind === 'cashout') {
+      out.set(e.id, {
+        id: e.id,
+        kind: 'cashout',
+        ts: e.ts,
+        amount: -e.amount,
+        fees: 0,
+        title: 'Cash out to your bank',
+      });
     } else if (e.kind === 'topup') {
       out.set(e.id, {
         id: e.id,
@@ -162,6 +173,10 @@ export const wallet: WalletService = {
     await latency();
     useApp.getState().topUp(amount);
   },
+  cashOut: async (amount) => {
+    await new Promise((r) => setTimeout(r, 900));
+    useApp.getState().cashOut(amount);
+  },
 };
 
 let lastUser = useApp.getState().user;
@@ -174,6 +189,21 @@ export const user: UserService = {
   },
   isReady: () => useApp.getState().hydrated,
   update: async (patch) => useApp.getState().updateUser(patch),
+  applyAsSeller: async (app) => {
+    await latency();
+    useApp.getState().applySeller(app);
+    setTimeout(() => useApp.getState().setCreatorStatus(ME, 'approved'), 6000);
+  },
+  verifyIdentity: async () => {
+    await new Promise((r) => setTimeout(r, 2200));
+    const u = useApp.getState().user;
+    const born = u.birthdate ? new Date(u.birthdate).getTime() : 0;
+    const adult = !born || Date.now() - born >= 18 * 365.25 * 86_400_000;
+    if (adult) useApp.getState().updateUser({ idVerifiedAt: Date.now() });
+    return { adult };
+  },
+  trackUsage: (seconds) => useApp.getState().trackUsage(seconds),
+  markWatched: (showId) => useApp.getState().markWatched(showId),
   resetDemo: async () => useApp.getState().resetDemo(),
 };
 

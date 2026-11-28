@@ -3,13 +3,13 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { seedFromBytes } from '@/lib/fair';
-import { Accounts, makeEntry } from '@/lib/ledger';
+import { Accounts, balanceOf, makeEntry } from '@/lib/ledger';
 import { createRng } from '@/lib/rng';
 import * as engine from '@/sim/engine';
 import { ME, type Creator, type SimEvent, type World } from '@/sim/types';
 
 import { storage } from './storage';
-import { defaultUser, economics, type UserProfile } from './user';
+import { defaultUser, economics, type SellerApplication, type UserProfile } from './user';
 
 export const newSeed = () => seedFromBytes(Crypto.getRandomBytes(32));
 
@@ -55,13 +55,28 @@ export type AppState = {
   updateUser: (patch: Partial<UserProfile>) => void;
   buy: (drawId: string, quantity: number) => void;
   createListing: (input: engine.CreateDrawInput) => string;
-  createShow: (title: string, items: engine.CreateDrawInput[]) => string;
+  createShow: (
+    title: string,
+    items: engine.CreateDrawInput[],
+    opts?: { nextCountdown?: boolean },
+  ) => string;
+  moveItem: (showId: string, drawId: string, direction: -1 | 1) => void;
+  setNextCountdown: (showId: string, on: boolean) => void;
   topUp: (amount: number) => void;
   confirmDelivery: (drawId: string) => void;
   setCreatorStatus: (id: string, status: Creator['status']) => void;
   chat: (roomId: string, text: string) => void;
+  applySeller: (app: Omit<SellerApplication, 'appliedAt'>) => void;
+  cashOut: (amount: number) => void;
+  trackUsage: (seconds: number) => void;
+  markWatched: (showId: string) => void;
   resetDemo: () => void;
 };
+
+export function dayIndex(ts: number): number {
+  const d = new Date(ts);
+  return Math.floor(new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 86_400_000);
+}
 
 export function displayName(user: UserProfile): string {
   return user.name.trim() || 'You';
@@ -122,7 +137,7 @@ export const useApp = create<AppState>()(
         set({ world: result.world });
         return result.drawId;
       },
-      createShow: (title, items) => {
+      createShow: (title, items, opts) => {
         const { world, user } = get();
         const result = engine.createShow(
           world,
@@ -130,16 +145,84 @@ export const useApp = create<AppState>()(
           items,
           world.creators[ME] ?? meAsCreator(user, world.now),
           newSeed,
+          opts,
         );
         set({ world: result.world });
         return result.showId;
       },
+      moveItem: (showId, drawId, direction) =>
+        set((s) => ({ world: engine.moveQueuedItem(s.world, showId, drawId, direction) })),
+      setNextCountdown: (showId, on) =>
+        set((s) => ({ world: engine.setNextCountdown(s.world, showId, on) })),
       topUp: (amount) => set((s) => ({ world: engine.topUp(s.world, amount) })),
       confirmDelivery: (drawId) => set((s) => ({ world: engine.confirmDelivery(s.world, drawId) })),
       setCreatorStatus: (id, status) =>
         set((s) => ({ world: engine.setCreatorStatus(s.world, id, status) })),
       chat: (drawId, text) =>
         set((s) => ({ world: engine.postChat(s.world, drawId, displayName(s.user), text) })),
+      applySeller: (app) =>
+        set((s) => {
+          const now = s.world.now;
+          const handle = app.tiktok.replace(/^@/, '').trim().toLowerCase() || 'newseller';
+          const me: Creator = {
+            ...meAsCreator(s.user, now),
+            name: app.fullName.trim(),
+            handle,
+            bio: app.about.trim() || 'New seller on Kismo.',
+            categories: app.categories.length ? app.categories : s.user.interests,
+            status: 'pending',
+            appliedAt: now,
+          };
+          return {
+            user: { ...s.user, seller: { ...app, appliedAt: now } },
+            world: { ...s.world, creators: { ...s.world.creators, [ME]: me } },
+          };
+        }),
+      cashOut: (amount) => {
+        const { world } = get();
+        if (amount <= 0 || amount > balanceOf(world.ledger, Accounts.me))
+          throw new Error('Not enough balance');
+        set({
+          world: {
+            ...world,
+            ledger: world.ledger.concat(
+              makeEntry({
+                ts: world.now,
+                from: Accounts.me,
+                to: Accounts.bank,
+                amount,
+                kind: 'cashout',
+                memo: 'Cash out',
+              }),
+            ),
+          },
+        });
+      },
+      trackUsage: (seconds) =>
+        set((s) => {
+          const today = dayIndex(Date.now());
+          const usage =
+            s.user.usage.day === today
+              ? { day: today, seconds: s.user.usage.seconds + seconds }
+              : { day: today, seconds };
+          return { user: { ...s.user, usage } };
+        }),
+      markWatched: (showId) =>
+        set((s) => {
+          const today = dayIndex(Date.now());
+          const st = s.user.streak;
+          const days = st.lastDay === today ? st.days : st.lastDay === today - 1 ? st.days + 1 : 1;
+          const watched = s.user.watched.includes(showId)
+            ? s.user.watched
+            : [...s.user.watched, showId].slice(-200);
+          return {
+            user: {
+              ...s.user,
+              watched,
+              streak: { days, lastDay: today, best: Math.max(st.best, days) },
+            },
+          };
+        }),
       resetDemo: () =>
         set((s) => ({
           world: freshWorld(),
@@ -162,6 +245,8 @@ export const useApp = create<AppState>()(
             ...defaultUser,
             ...p.user,
             saferPlay: { ...defaultUser.saferPlay, ...p.user?.saferPlay },
+            usage: { ...defaultUser.usage, ...p.user?.usage },
+            streak: { ...defaultUser.streak, ...p.user?.streak },
           },
           world: { ...p.world, now: Math.max(p.world.now, now), chat: {}, focusedId: null },
         };

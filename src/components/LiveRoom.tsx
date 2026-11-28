@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import {
   BadgeCheck,
   ChevronDown,
+  ChevronUp,
   Layers,
   Send,
   Share2,
@@ -30,7 +31,7 @@ import Animated, {
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws } from '@/services';
-import { capFor, currentDrawOf, ticketsOf } from '@/sim/engine';
+import { capFor, currentDrawOf, nextItemOf, nextItemStartsAt, ticketsOf } from '@/sim/engine';
 import { ME, type ChatMessage, type Draw, type Show } from '@/sim/types';
 import { useApp } from '@/store';
 import { fixed, fonts, makeStyles, radius, space, ThemeScope } from '@/theme';
@@ -38,6 +39,7 @@ import { fixed, fonts, makeStyles, radius, space, ThemeScope } from '@/theme';
 import { Avatar } from './Avatar';
 import { BuyButton } from './BuyButton';
 import { Confetti } from './Confetti';
+import { Countdown } from './Countdown';
 import { DrawReel } from './DrawReel';
 import { ItemImage } from './ItemImage';
 import { LiveBadge } from './LiveBadge';
@@ -185,25 +187,37 @@ function ItemsSheet({
   onClose: () => void;
 }) {
   const s = useStyles();
+  const isHost = show.creatorId === ME;
+  const firstQueued = show.drawIds.findIndex((id) => draws[id]?.status === 'queued');
+  const queuedOrder = show.drawIds.filter((id) => draws[id]?.status === 'queued');
   return (
     <Sheet visible={visible} onClose={onClose} label="Items in this show">
       <View style={{ gap: space(1.25) }}>
         <Txt variant="heading">In this show</Txt>
+        {isHost ? (
+          <Txt variant="caption" tone="muted">
+            Use the arrows to change what sells next.
+          </Txt>
+        ) : null}
         {show.drawIds.map((id, i) => {
           const d = draws[id];
           if (!d) return null;
+          const queued = d.status === 'queued';
+          const queuedSeen = queuedOrder.indexOf(id) + 1;
           const label =
             d.status === 'live'
               ? 'Selling now'
-              : d.status === 'queued'
-                ? i === 0
-                  ? 'First up'
-                  : 'Up next'
+              : queued
+                ? queuedSeen === 1
+                  ? 'Up next'
+                  : `In ${queuedSeen} items`
                 : d.status === 'complete'
                   ? `#${d.winningTicket} won`
                   : d.status === 'refunded'
                     ? 'Refunded'
                     : 'Drawing';
+          const canUp = isHost && queued && i > firstQueued;
+          const canDown = isHost && queued && draws[show.drawIds[i + 1] ?? '']?.status === 'queued';
           return (
             <View key={id} style={s.itemRow}>
               <ItemImage image={d.item.images[0]} style={s.itemThumb} />
@@ -215,15 +229,97 @@ function ItemsSheet({
                   {formatMoney(d.ticketPrice)} · {d.totalTickets} tickets · worth{' '}
                   {formatMoney(d.item.value)}
                 </Txt>
+                <Txt variant="caption" tone={d.status === 'live' ? 'pink' : 'muted'}>
+                  {label}
+                </Txt>
               </View>
-              <Txt variant="caption" tone={d.status === 'live' ? 'pink' : 'muted'}>
-                {label}
-              </Txt>
+              {isHost && queued ? (
+                <View style={s.moveCol}>
+                  <Tap
+                    accessibilityLabel={`Move ${d.item.title} earlier`}
+                    disabled={!canUp}
+                    onPress={() => services.draws.moveItem(show.id, id, -1)}
+                    style={[s.moveBtn, !canUp && { opacity: 0.3 }]}
+                    haptic="tap"
+                  >
+                    <ChevronUp size={18} color={fixed.white} />
+                  </Tap>
+                  <Tap
+                    accessibilityLabel={`Move ${d.item.title} later`}
+                    disabled={!canDown}
+                    onPress={() => services.draws.moveItem(show.id, id, 1)}
+                    style={[s.moveBtn, !canDown && { opacity: 0.3 }]}
+                    haptic="tap"
+                  >
+                    <ChevronDown size={18} color={fixed.white} />
+                  </Tap>
+                </View>
+              ) : null}
             </View>
           );
         })}
+        {isHost ? (
+          <Tap
+            accessibilityLabel="Show viewers when the next item starts"
+            accessibilityRole="switch"
+            accessibilityState={{ checked: show.nextCountdown }}
+            onPress={() => services.draws.setNextCountdown(show.id, !show.nextCountdown)}
+            style={s.toggleRow}
+          >
+            <View style={{ flex: 1 }}>
+              <Txt variant="bodyStrong">Show “up next” countdown</Txt>
+              <Txt variant="caption" tone="muted">
+                Only works when the current item has a time limit.
+              </Txt>
+            </View>
+            <View style={[s.toggle, show.nextCountdown && s.toggleOn]}>
+              <View style={[s.knob, show.nextCountdown && s.knobOn]} />
+            </View>
+          </Tap>
+        ) : null}
       </View>
     </Sheet>
+  );
+}
+
+function UpNext({
+  show,
+  draws,
+  speed,
+  onPress,
+}: {
+  show: Show;
+  draws: Record<string, Draw>;
+  speed: number;
+  onPress: () => void;
+}) {
+  const s = useStyles();
+  const next = nextItemOf(show, draws);
+  const startsAt = nextItemStartsAt(show, draws, speed);
+  if (!next) return null;
+  return (
+    <Tap
+      accessibilityLabel={`Up next: ${next.item.title}. See all items`}
+      onPress={onPress}
+      style={s.upNext}
+      testID="up-next"
+    >
+      <ItemImage image={next.item.images[0]} style={s.upNextThumb} />
+      <Txt variant="label" color="rgba(255,255,255,0.7)">
+        UP NEXT
+      </Txt>
+      <Txt
+        variant="caption"
+        color={fixed.white}
+        numberOfLines={1}
+        style={{ flex: 1, minWidth: 0, fontFamily: fonts.semibold }}
+      >
+        {next.item.title} · {formatMoney(next.ticketPrice)}
+      </Txt>
+      {startsAt != null ? (
+        <Countdown to={startsAt} variant="label" color={fixed.white} prefix="IN" />
+      ) : null}
+    </Tap>
   );
 }
 
@@ -520,6 +616,26 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
         <View style={s.panel}>
           <View style={s.itemHead}>
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <View style={s.sellingRow}>
+                <View
+                  style={[
+                    s.sellingDot,
+                    draw.status !== 'live' && { backgroundColor: 'rgba(255,255,255,0.5)' },
+                  ]}
+                />
+                <Txt
+                  variant="label"
+                  color={draw.status === 'live' ? fixed.pink : 'rgba(255,255,255,0.7)'}
+                >
+                  {draw.status === 'live'
+                    ? 'SELLING NOW'
+                    : draw.status === 'closing'
+                      ? 'SALES CLOSED'
+                      : draw.status === 'drawing'
+                        ? 'DRAWING'
+                        : 'JUST DRAWN'}
+                </Txt>
+              </View>
               <Txt variant="subheading" color={fixed.white} numberOfLines={1}>
                 {draw.item.title}
               </Txt>
@@ -536,6 +652,7 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
             </Txt>
           </View>
           <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={10} />
+          <UpNext show={show} draws={draws} speed={speed} onPress={() => setItems(true)} />
         </View>
 
         {isHost ? (
@@ -775,5 +892,39 @@ const useStyles = makeStyles(() => ({
     fontVariant: ['tabular-nums'],
   },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
+  sellingRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sellingDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: fixed.pink },
+  upNext: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1),
+    borderTopWidth: 1,
+    borderTopColor: '#2A2A2A',
+    paddingTop: space(1),
+    marginTop: 2,
+  },
+  upNextThumb: { width: 28, height: 28, borderRadius: 8 },
+  moveCol: { gap: 4 },
+  moveBtn: {
+    width: 36,
+    height: 30,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#333333',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    paddingTop: space(1),
+    borderTopWidth: 1,
+    borderTopColor: '#232323',
+  },
+  toggle: { width: 48, height: 28, borderRadius: 14, backgroundColor: '#333333', padding: 3 },
+  toggleOn: { backgroundColor: fixed.white },
+  knob: { width: 22, height: 22, borderRadius: 11, backgroundColor: '#8A8A8A' },
+  knobOn: { backgroundColor: fixed.black, transform: [{ translateX: 20 }] },
   itemThumb: { width: 52, height: 52, borderRadius: radius.sm },
 }));

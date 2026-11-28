@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import {
   ArrowDownLeft,
+  ArrowUpRight,
   Plus,
   ReceiptText,
   Ticket,
@@ -50,6 +51,7 @@ const kindMeta: Record<
   topup: { icon: Plus, label: () => 'Added' },
   payout: { icon: ArrowDownLeft, label: () => 'Payout' },
   win: { icon: Trophy, label: () => 'You won' },
+  cashout: { icon: ArrowUpRight, label: () => 'Cash out' },
 };
 
 export default function ActivityScreen() {

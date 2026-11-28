@@ -24,6 +24,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Logo } from '@/components/Logo';
 import { SimulatorDriver } from '@/components/SimulatorDriver';
 import { ToastHost } from '@/components/Toast';
+import { ScreenTimeGuard } from '@/components/ScreenTimeGuard';
+import { setDisplayCurrency } from '@/lib/money';
 import { useReady, useUser } from '@/services';
 import { useApp } from '@/store';
 import { fixed, palettes, ThemeProvider, useTheme } from '@/theme';
@@ -109,6 +111,7 @@ function Shell({ ready }: { ready: boolean }) {
           </Stack>
         ) : null}
         <SimulatorDriver />
+        {ready ? <ScreenTimeGuard /> : null}
         <ToastHost />
         <SplashOverlay ready={ready} />
       </View>
@@ -118,9 +121,10 @@ function Shell({ ready }: { ready: boolean }) {
 
 function Themed({ ready }: { ready: boolean }) {
   const user = useUser();
+  setDisplayCurrency(user.currency ?? 'EUR');
   return (
     <ThemeProvider appearance={user.appearance ?? 'dark'}>
-      <Shell ready={ready} />
+      <Shell key={user.currency} ready={ready} />
     </ThemeProvider>
   );
 }

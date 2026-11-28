@@ -369,6 +369,7 @@ function makeShow(
     viewers: live ? rng.int(140, 1200) : rng.int(30, 220),
     heat: 0.9 + rng.next() * 0.6,
     drawIds: draws.map((d) => d.id),
+    nextCountdown: rng.chance(0.8),
   };
   return { show, draws };
 }
@@ -1067,6 +1068,7 @@ export function createShow(
   items: CreateDrawInput[],
   me: Creator,
   newSeed: SeedFn,
+  opts: { nextCountdown?: boolean } = {},
 ): { world: World; showId: string } {
   if (items.length === 0)
     throw new ActionError('Add at least one item.', 'Add an item to your show first.');
@@ -1084,6 +1086,7 @@ export function createShow(
     viewers: 48,
     heat: 1.4,
     drawIds: drafts.map((d) => d.id),
+    nextCountdown: opts.nextCountdown ?? true,
   };
   const draws = { ...world.draws };
   for (const d of drafts) draws[d.id] = d;
@@ -1162,4 +1165,51 @@ export function postChat(world: World, roomId: string, user: string, text: strin
     ...world,
     chat: pushChat(world.chat, { roomId, user, text, ts: world.now, kind: 'chat' }),
   };
+}
+
+export function nextItemOf(show: Show, draws: Record<string, Draw>): Draw | undefined {
+  return show.drawIds.map((id) => draws[id]).find((d) => d?.status === 'queued');
+}
+
+export function nextItemStartsAt(
+  show: Show,
+  draws: Record<string, Draw>,
+  speed: number,
+): number | null {
+  if (!show.nextCountdown || show.status !== 'live' || !nextItemOf(show, draws)) return null;
+  const current = currentDrawOf(show, draws);
+  if (!current) return null;
+  const tail = REVEAL_REAL_MS * speed;
+  if (current.status === 'live') {
+    if (current.timer?.kind !== 'fixed') return null;
+    return deadlineOf(current) + (CLOSING_REAL_MS + DRAWING_REAL_MS) * speed + tail;
+  }
+  if (current.status === 'closing')
+    return (current.phaseEndsAt ?? 0) + DRAWING_REAL_MS * speed + tail;
+  if (current.status === 'drawing') return (current.phaseEndsAt ?? 0) + tail;
+  return show.advanceAt ?? null;
+}
+
+export function moveQueuedItem(
+  world: World,
+  showId: string,
+  drawId: string,
+  direction: -1 | 1,
+): World {
+  const show = world.shows[showId];
+  if (!show || show.creatorId !== ME) return world;
+  const ids = [...show.drawIds];
+  const i = ids.indexOf(drawId);
+  const j = i + direction;
+  if (i < 0 || j < 0 || j >= ids.length) return world;
+  if (world.draws[ids[i]!]?.status !== 'queued' || world.draws[ids[j]!]?.status !== 'queued')
+    return world;
+  [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+  return { ...world, shows: { ...world.shows, [showId]: { ...show, drawIds: ids } } };
+}
+
+export function setNextCountdown(world: World, showId: string, on: boolean): World {
+  const show = world.shows[showId];
+  if (!show || show.creatorId !== ME) return world;
+  return { ...world, shows: { ...world.shows, [showId]: { ...show, nextCountdown: on } } };
 }

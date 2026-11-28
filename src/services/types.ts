@@ -2,7 +2,7 @@ import type { OrderQuote } from '@/lib/fees';
 import type { Cents } from '@/lib/money';
 import type { CreateDrawInput } from '@/sim/engine';
 import type { ChatMessage, Creator, DayStat, Draw, Show, SimEvent } from '@/sim/types';
-import type { UserProfile } from '@/store/user';
+import type { SellerApplication, UserProfile } from '@/store/user';
 
 export type Unsubscribe = () => void;
 
@@ -21,12 +21,18 @@ export interface DrawService {
   watch(roomId: string | null): void;
   buyTickets(drawId: string, quantity: number): Promise<void>;
   createListing(input: CreateDrawInput): Promise<string>;
-  createShow(title: string, items: CreateDrawInput[]): Promise<string>;
+  createShow(
+    title: string,
+    items: CreateDrawInput[],
+    opts?: { nextCountdown?: boolean },
+  ): Promise<string>;
+  moveItem(showId: string, drawId: string, direction: -1 | 1): void;
+  setNextCountdown(showId: string, on: boolean): void;
   postChat(roomId: string, text: string): Promise<void>;
   confirmDelivery(drawId: string): Promise<void>;
 }
 
-export type TransactionKind = 'tickets' | 'refund' | 'topup' | 'payout' | 'win';
+export type TransactionKind = 'tickets' | 'refund' | 'topup' | 'payout' | 'win' | 'cashout';
 
 export type Transaction = {
   id: string;
@@ -50,6 +56,7 @@ export interface WalletService {
   getSnapshot(): WalletSnapshot;
   quote(ticketPrice: Cents, quantity: number): OrderQuote;
   addFunds(amount: Cents): Promise<void>;
+  cashOut(amount: Cents): Promise<void>;
 }
 
 export interface UserService {
@@ -57,6 +64,10 @@ export interface UserService {
   getSnapshot(): UserProfile;
   isReady(): boolean;
   update(patch: Partial<UserProfile>): Promise<void>;
+  applyAsSeller(app: Omit<SellerApplication, 'appliedAt'>): Promise<void>;
+  verifyIdentity(): Promise<{ adult: boolean }>;
+  trackUsage(seconds: number): void;
+  markWatched(showId: string): void;
   resetDemo(): Promise<void>;
 }
 

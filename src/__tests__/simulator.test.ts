@@ -13,6 +13,9 @@ import {
   createWorld,
   deadlineOf,
   holderOf,
+  moveQueuedItem,
+  nextItemOf,
+  nextItemStartsAt,
   tick,
   ticketsOf,
   topUp,
@@ -307,5 +310,61 @@ describe('sale timers', () => {
     expect(deadlineOf(d)).toBe(d.startsAt + 120_000);
     const later = run(made.world, 125, createRng(24)).world;
     expect(later.draws[id]!.status).not.toBe('live');
+  });
+});
+
+describe('show order and up next', () => {
+  it('lets the host reorder upcoming items and sells them in that order', () => {
+    const w0 = createWorld(NOW, createRng(31), seedFn);
+    const made = createShow(
+      w0,
+      'Order show',
+      [
+        item({ title: 'Item A', totalTickets: 20 }),
+        item({ title: 'Item B' }),
+        item({ title: 'Item C' }),
+      ],
+      me,
+      seedFn,
+    );
+    const [a, b, c] = made.world.shows[made.showId]!.drawIds;
+    let w = moveQueuedItem(made.world, made.showId, c!, -1);
+    expect(w.shows[made.showId]!.drawIds).toEqual([a, c, b]);
+    expect(moveQueuedItem(w, made.showId, a!, 1)).toBe(w);
+    expect(nextItemOf(w.shows[made.showId]!, w.draws)?.item.title).toBe('Item C');
+    w = run(w, 120, createRng(32)).world;
+    expect(['live', 'closing', 'drawing', 'complete']).toContain(w.draws[c!]!.status);
+    const bDraw = w.draws[b!]!;
+    if (bDraw.status !== 'queued')
+      expect(bDraw.startsAt).toBeGreaterThanOrEqual(w.draws[c!]!.completedAt!);
+  });
+
+  it('only shows an up-next time when the current item has a fixed limit and the seller allows it', () => {
+    const w0 = createWorld(NOW, createRng(33), seedFn);
+    const fixedShow = createShow(
+      w0,
+      'Fixed',
+      [item({ timer: { kind: 'fixed', seconds: 120 } }), item({ title: 'Item B' })],
+      me,
+      seedFn,
+    );
+    const show = fixedShow.world.shows[fixedShow.showId]!;
+    const first = fixedShow.world.draws[show.drawIds[0]!]!;
+    expect(nextItemStartsAt(show, fixedShow.world.draws, 1)).toBe(
+      first.startsAt + 120_000 + 18_000,
+    );
+    expect(
+      nextItemStartsAt({ ...show, nextCountdown: false }, fixedShow.world.draws, 1),
+    ).toBeNull();
+    const quietShow = createShow(
+      w0,
+      'Quiet',
+      [item({ timer: { kind: 'quiet', seconds: 60 } }), item({ title: 'Item B' })],
+      me,
+      seedFn,
+    );
+    expect(
+      nextItemStartsAt(quietShow.world.shows[quietShow.showId]!, quietShow.world.draws, 1),
+    ).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import type { Cents } from './money';
 
 export type EntryKind =
-  'topup' | 'ticket' | 'fee_hold' | 'buyer_fee' | 'seller_fee' | 'payout' | 'refund';
+  'topup' | 'ticket' | 'fee_hold' | 'buyer_fee' | 'seller_fee' | 'payout' | 'refund' | 'cashout';
 
 export type Entry = {
   id: string;

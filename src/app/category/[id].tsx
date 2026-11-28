@@ -11,7 +11,7 @@ import { EmptyState } from '@/components/StateViews';
 import { Txt } from '@/components/Txt';
 import { categories, type CategoryId } from '@/data/categories';
 import { useDraws } from '@/services';
-import { currentDrawOf } from '@/sim/engine';
+import { currentDrawOf, nextItemOf } from '@/sim/engine';
 import { space } from '@/theme';
 
 export default function CategoryPage() {
@@ -100,6 +100,7 @@ export default function CategoryPage() {
                   key={sh.id}
                   show={sh}
                   current={currentDrawOf(sh, draws)}
+                  next={nextItemOf(sh, draws)}
                   creator={creators[sh.creatorId]}
                   width={tileW}
                 />
