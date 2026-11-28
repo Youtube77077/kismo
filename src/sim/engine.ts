@@ -28,7 +28,7 @@ import {
   type World,
 } from './types';
 
-export const WORLD_VERSION = 5;
+export const WORLD_VERSION = 6;
 export const SECOND = 1000;
 export const MINUTE = 60 * SECOND;
 export const DAY = 24 * 60 * MINUTE;
@@ -39,9 +39,9 @@ export const REVEAL_REAL_MS = 6 * SECOND;
 export const SHIPPING_MS = 45 * SECOND;
 export const DELIVERED_MS = 25 * SECOND;
 
-const TARGET_LIVE_SHOWS = 6;
-const TARGET_SCHEDULED_SHOWS = 3;
-const TARGET_LISTINGS = 10;
+const TARGET_LIVE_SHOWS = 4;
+const TARGET_SCHEDULED_SHOWS = 1;
+const TARGET_LISTINGS = 3;
 const KEEP_FINISHED = 16;
 const CHAT_LIMIT = 40;
 
@@ -325,9 +325,24 @@ function prefill(
   return { draw: d, ledger: l };
 }
 
-function makeListing(world: Pick<World, 'nextTemplate'>, now: number, rng: Rng, newSeed: SeedFn) {
-  const index = world.nextTemplate % itemTemplates.length;
-  const t = itemTemplates[index]!;
+const listingTemplates = itemTemplates.filter((x) => !(x.creatorId in showTitles));
+
+function makeListing(
+  world: Pick<World, 'nextTemplate'>,
+  now: number,
+  rng: Rng,
+  newSeed: SeedFn,
+  busy: Set<string> = new Set(),
+) {
+  let index = world.nextTemplate % listingTemplates.length;
+  for (let i = 0; i < listingTemplates.length; i++) {
+    const candidate = (world.nextTemplate + i) % listingTemplates.length;
+    if (!busy.has(listingTemplates[candidate]!.title)) {
+      index = candidate;
+      break;
+    }
+  }
+  const t = listingTemplates[index]!;
   const draw = buildDraw(
     {
       ...itemFromTemplate(t),
@@ -872,7 +887,12 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
     (d) => d.showId == null && d.status === 'live' && d.creatorId !== ME,
   ).length;
   if (liveListings < TARGET_LISTINGS) {
-    const made = makeListing({ nextTemplate }, now, rng, newSeed);
+    const busyTitles = new Set(
+      Object.values(draws)
+        .filter((d) => d.showId == null && d.status === 'live')
+        .map((d) => d.item.title),
+    );
+    const made = makeListing({ nextTemplate }, now, rng, newSeed, busyTitles);
     nextTemplate = made.nextTemplate;
     draws[made.draw.id] = made.draw;
   }

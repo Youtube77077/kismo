@@ -76,6 +76,7 @@ export default function CreatorProfile() {
         key: `${id}-${i}`,
         title: t.title,
         art: t.art,
+        photo: t.photo,
         tickets: t.totalTickets,
         winner: rng.int(1, t.totalTickets),
         minutes: rng.int(18, 95),
@@ -260,7 +261,10 @@ export default function CreatorProfile() {
           ))}
           {history.map((h) => (
             <View key={h.key} style={styles.past}>
-              <ItemImage image={{ kind: 'art', art: h.art }} style={styles.pastThumb} />
+              <ItemImage
+                image={h.photo ? { kind: 'photo', photo: h.photo } : { kind: 'art', art: h.art }}
+                style={styles.pastThumb}
+              />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt variant="subheading" numberOfLines={1}>
                   {h.title}

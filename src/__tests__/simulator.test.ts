@@ -83,15 +83,19 @@ describe('simulator', () => {
   it('seeds live shows with several items, listings and a balanced ledger', () => {
     const w = createWorld(NOW, createRng(1), seedFn);
     const shows = Object.values(w.shows);
-    expect(shows.filter((s) => s.status === 'live').length).toBe(6);
-    expect(shows.filter((s) => s.status === 'scheduled').length).toBe(3);
+    expect(shows.filter((s) => s.status === 'live').length).toBe(4);
+    expect(shows.filter((s) => s.status === 'scheduled').length).toBe(1);
     expect(shows.some((s) => s.drawIds.length >= 2)).toBe(true);
     for (const s of shows.filter((x) => x.status === 'live')) {
       const statuses = s.drawIds.map((id) => w.draws[id]!.status);
       expect(statuses.filter((x) => x === 'live').length).toBe(1);
     }
     const listings = Object.values(w.draws).filter((d) => d.showId == null && d.status === 'live');
-    expect(listings.length).toBeGreaterThanOrEqual(10);
+    expect(listings.length).toBeGreaterThanOrEqual(3);
+    const titles = Object.values(w.draws)
+      .filter((d) => d.status === 'live' || d.status === 'queued' || d.status === 'scheduled')
+      .map((d) => d.item.title);
+    expect(new Set(titles).size).toBe(titles.length);
     expect(trialBalance(w.ledger)).toBe(0);
     for (const d of Object.values(w.draws)) {
       expect(d.seedHash).toBe(hashSeed(d.serverSeed));
@@ -202,7 +206,10 @@ describe('simulator', () => {
   it('pays the seller only after delivery', () => {
     const w0 = createWorld(NOW, createRng(12), seedFn);
     const made = createListing(w0, item({ ticketPrice: 1000, totalTickets: 20 }), me, seedFn);
-    let w = run(made.world, 200, createRng(13)).world;
+    let w = made.world;
+    const rng = createRng(13);
+    for (let i = 0; i < 60 && w.draws[made.drawId]!.status !== 'complete'; i++)
+      w = run(w, 5, rng).world;
     let d = w.draws[made.drawId]!;
     expect(d.status).toBe('complete');
     expect(d.delivery?.stage).not.toBe('paid');
