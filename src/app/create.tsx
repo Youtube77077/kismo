@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import {
   Camera,
   Check,
@@ -36,7 +36,7 @@ import { categories, categoryById, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { maxTicketsPerPerson, projectDraw } from '@/lib/fees';
 import { formatMoney, toCents } from '@/lib/money';
-import { services } from '@/services';
+import { services, useDraws } from '@/services';
 import { validateDraw, type CreateDrawInput } from '@/sim/engine';
 import type { ArtKey, ImageRef, SaleTimer } from '@/sim/types';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
@@ -123,7 +123,7 @@ function Field({
   );
 }
 
-export default function CreateScreen() {
+function CreateForm() {
   const insets = useSafeAreaInsets();
   const s = useStyles();
   const { c } = useTheme();
@@ -898,3 +898,9 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.bg,
   },
 }));
+
+export default function CreateScreen() {
+  const { creators } = useDraws();
+  if (creators.me?.status !== 'approved') return <Redirect href="/seller/apply" />;
+  return <CreateForm />;
+}

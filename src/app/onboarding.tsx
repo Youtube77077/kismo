@@ -1,7 +1,13 @@
 import { router } from 'expo-router';
-import { Check, ChevronLeft } from 'lucide-react-native';
+import { Check, ChevronLeft, LocateFixed, MapPin } from 'lucide-react-native';
 import { useState } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import Animated, {
   FadeInDown,
   FadeInRight,
@@ -14,18 +20,33 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
+import { CountryPicker } from '@/components/CountryPicker';
 import { ItemArt } from '@/components/ItemArt';
 import { Logo } from '@/components/Logo';
 import { ProgressBar } from '@/components/ProgressBar';
 import { Tap } from '@/components/Tap';
+import { TextField } from '@/components/TextField';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categories, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
+import { deviceCountry, locateCountry } from '@/lib/location';
+import { checkBirthdate, formatBirthdateInput } from '@/lib/validate';
 import { services } from '@/services';
-import { makeStyles, radius, space, useTheme } from '@/theme';
+import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
+import { currencyNames, type Country } from '@config/currencies';
 
-type Step = 'welcome' | 'age' | 'interests' | 'adult';
+type Step = 'welcome' | 'age' | 'place' | 'interests';
+const order: Step[] = ['welcome', 'age', 'place', 'interests'];
+
+function birthError(v: string): string | null {
+  if (!v) return 'Please add your birthdate.';
+  const r = checkBirthdate(v);
+  if (r.ok) return null;
+  return r.reason === 'under18'
+    ? 'Invalid. You need to be 18 or older to join.'
+    : 'Invalid date. Use DD/MM/YYYY.';
+}
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets();
@@ -33,30 +54,72 @@ export default function Onboarding() {
   const s = useStyles();
   const { c } = useTheme();
   const [step, setStep] = useState<Step>('welcome');
+  const [agree, setAgree] = useState(false);
+  const [birth, setBirth] = useState('');
+  const [showErrors, setShowErrors] = useState(false);
+  const [country, setCountry] = useState<Country>(() => deviceCountry());
+  const [located, setLocated] = useState<'idle' | 'busy' | 'gps' | 'failed'>('idle');
+  const [picker, setPicker] = useState(false);
   const [interests, setInterests] = useState<CategoryId[]>([]);
   const [hint, setHint] = useState<string | null>(null);
   const shake = useSharedValue(0);
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
   const tileW = (Math.min(width, 560) - space(6) - space(1.25)) / 2;
 
-  const finish = () => {
-    if (interests.length === 0) {
-      setHint('Pick at least one so we can show you the right things.');
-      haptics.warning();
-      shake.set(
-        withSequence(
-          withTiming(-8, { duration: 50 }),
-          withTiming(8, { duration: 50 }),
-          withTiming(0, { duration: 50 }),
-        ),
-      );
-      return;
+  const nudge = (msg: string) => {
+    setHint(msg);
+    haptics.warning();
+    shake.set(
+      withSequence(
+        withTiming(-8, { duration: 50 }),
+        withTiming(8, { duration: 50 }),
+        withTiming(0, { duration: 50 }),
+      ),
+    );
+  };
+
+  const go = (next: Step) => {
+    setHint(null);
+    setStep(next);
+  };
+
+  const continueAge = () => {
+    setShowErrors(true);
+    const b = checkBirthdate(birth);
+    if (!agree) return nudge('Please tick the box to confirm you’re 18 or older.');
+    if (!b.ok) return nudge(birthError(birth) ?? 'Check your birthdate.');
+    haptics.light();
+    go('place');
+  };
+
+  const useLocation = async () => {
+    setLocated('busy');
+    const r = await locateCountry();
+    if (r.ok) {
+      setCountry(r.country);
+      setLocated('gps');
+      haptics.success();
+    } else {
+      setLocated('failed');
     }
+  };
+
+  const finish = () => {
+    if (interests.length === 0)
+      return nudge('Pick at least one so we can show you the good stuff.');
+    const b = checkBirthdate(birth);
     haptics.success();
-    services.user.update({ onboarded: true, ageConfirmed: true, interests });
+    services.user.update({
+      onboarded: true,
+      ageConfirmed: true,
+      birthdate: b.ok ? b.iso : null,
+      country: country.code,
+      currency: country.currency,
+      interests,
+    });
     router.replace('/home');
     setTimeout(
-      () => toast('You’re all set', { body: 'Change your interests any time in your profile.' }),
+      () => toast('Welcome to Kismo!', { body: 'Your feed is ready. Have fun out there.' }),
       500,
     );
   };
@@ -76,7 +139,9 @@ export default function Onboarding() {
           {(['sneaker-high', 'watch-chrono', 'vinyl'] as const).map((a, i) => (
             <Animated.View
               key={a}
-              entering={FadeInDown.delay(100 + i * 90).duration(360)}
+              entering={FadeInDown.delay(100 + i * 90)
+                .springify()
+                .damping(14)}
               style={[
                 s.tile,
                 {
@@ -89,52 +154,36 @@ export default function Onboarding() {
             </Animated.View>
           ))}
         </View>
-        <View style={s.welcomeBody}>
-          <Txt variant="display">Win things you love, live.</Txt>
-          <Txt tone="muted">One ticket could be the one. Every draw is provably fair.</Txt>
-        </View>
-        <View style={s.footer}>
-          <Button label="Get started" onPress={() => setStep('age')} testID="onboarding-start" />
-          <Txt variant="caption" tone="muted" align="center">
-            18+ only
+        <Animated.View entering={FadeInDown.delay(300).duration(400)} style={s.welcomeBody}>
+          <Txt variant="display">Hey there 👋</Txt>
+          <Txt variant="title" style={{ marginTop: -space(0.5) }}>
+            Win things you love, live.
           </Txt>
+          <Txt tone="muted">Let’s get you set up. It takes about 20 seconds.</Txt>
+        </Animated.View>
+        <View style={s.footer}>
+          <Button label="Let’s go" onPress={() => go('age')} testID="onboarding-start" />
         </View>
       </View>
     );
   }
 
-  if (step === 'adult') {
-    return (
-      <View style={[s.screen, { justifyContent: 'center', padding: space(3) }]}>
-        <Txt variant="title" align="center">
-          Kismo is for adults only
-        </Txt>
-        <Txt tone="muted" align="center" style={{ marginTop: space(1) }}>
-          Come back when you’re 18. We’ll be here.
-        </Txt>
-        <Button
-          label="Go back"
-          variant="secondary"
-          onPress={() => setStep('age')}
-          style={{ marginTop: space(3) }}
-        />
-      </View>
-    );
-  }
+  const idx = order.indexOf(step);
+  const progress = [0.25, 0.45, 0.68, 0.88][idx] ?? 0.9;
 
   return (
-    <View style={[s.screen, { paddingTop: insets.top + space(1) }]}>
-      <View style={s.topRow}>
+    <KeyboardAvoidingView style={s.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <View style={[s.topRow, { paddingTop: insets.top + space(1) }]}>
         <Tap
           accessibilityLabel="Back"
-          onPress={() => setStep(step === 'interests' ? 'age' : 'welcome')}
+          onPress={() => go(order[Math.max(0, idx - 1)]!)}
           style={s.back}
           haptic="tap"
         >
           <ChevronLeft color={c.muted} size={26} />
         </Tap>
         <ProgressBar
-          value={step === 'age' ? 0.45 : 0.8}
+          value={progress}
           height={10}
           style={{ flex: 1 }}
           accessibilityLabel="Setup progress"
@@ -142,46 +191,115 @@ export default function Onboarding() {
         <View style={s.back} />
       </View>
 
-      <ScrollView contentContainerStyle={s.body}>
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         <Animated.View
           key={step}
-          entering={FadeInRight.duration(240)}
+          entering={FadeInRight.duration(260)}
           exiting={FadeOutLeft.duration(160)}
-          style={{ gap: space(2) }}
+          style={{ gap: space(2.5) }}
         >
           {step === 'age' ? (
             <>
-              <Txt variant="title">Are you 18 or older?</Txt>
-              <Tap
-                accessibilityLabel="Yes, I’m 18 or older"
-                onPress={() => setStep('interests')}
-                haptic="light"
-                style={s.option}
-                testID="age-yes"
-              >
-                <Txt variant="subheading">Yes, I’m 18 or older</Txt>
-                <Check size={20} color={c.text} />
-              </Tap>
-              <Tap
-                accessibilityLabel="No"
-                onPress={() => setStep('adult')}
-                haptic="tap"
-                style={s.option}
-              >
-                <Txt variant="subheading">No</Txt>
-              </Tap>
+              <View style={{ gap: 6 }}>
+                <Txt variant="title">Nice to meet you!</Txt>
+                <Txt tone="muted">Kismo is for grown-ups, so we just need to check one thing.</Txt>
+              </View>
+              <TextField
+                label="Your birthdate"
+                value={birth}
+                onChangeText={(v) => setBirth(formatBirthdateInput(v))}
+                validate={birthError}
+                showErrors={showErrors}
+                placeholder="DD/MM/YYYY"
+                keyboardType="number-pad"
+                autoComplete="birthdate-full"
+                maxLength={10}
+                testID="birthdate"
+              />
+              <Animated.View style={shakeStyle}>
+                <Tap
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: agree }}
+                  accessibilityLabel="I confirm I am 18 years or older"
+                  onPress={() => {
+                    setAgree((v) => !v);
+                    setHint(null);
+                  }}
+                  style={s.agree}
+                  haptic="tap"
+                  testID="age-agree"
+                >
+                  <View style={[s.box, agree && s.boxOn]}>
+                    {agree ? <Check size={14} color={c.inverse} strokeWidth={3} /> : null}
+                  </View>
+                  <Txt variant="body" style={{ flex: 1 }}>
+                    I confirm I am 18 years or older and agree to the{' '}
+                    <Txt variant="bodyStrong" style={{ textDecorationLine: 'underline' }}>
+                      terms
+                    </Txt>
+                    .
+                  </Txt>
+                </Tap>
+              </Animated.View>
               <Txt variant="caption" tone="muted">
-                Demo only. The real app checks your ID before your first ticket.
+                Demo only. The real app will check your ID before your first ticket.
               </Txt>
+            </>
+          ) : step === 'place' ? (
+            <>
+              <View style={{ gap: 6 }}>
+                <Txt variant="title">Where are you shopping from?</Txt>
+                <Txt tone="muted">We’ll show every price in your own currency.</Txt>
+              </View>
+              <View style={s.placeCard}>
+                <View style={s.placeIcon}>
+                  <MapPin size={22} color={c.text} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Txt variant="heading">{country.name}</Txt>
+                  <Txt variant="caption" tone="muted">
+                    Prices in {currencyNames[country.currency]} ·{' '}
+                    {located === 'gps' ? 'from your location' : 'from your phone settings'}
+                  </Txt>
+                </View>
+                {located === 'gps' ? <Check size={20} color={c.text} /> : null}
+              </View>
+              <Button
+                label={located === 'gps' ? 'Location found' : 'Use my location'}
+                icon={LocateFixed}
+                variant="secondary"
+                loading={located === 'busy'}
+                loadingLabel="Finding you…"
+                onPress={useLocation}
+                testID="use-location"
+              />
+              {located === 'failed' ? (
+                <Txt variant="caption" tone="muted">
+                  We couldn’t get your location. No worries, pick your country below.
+                </Txt>
+              ) : (
+                <Txt variant="caption" tone="muted">
+                  We only use it once to pick your country. Nothing else.
+                </Txt>
+              )}
+              <Tap
+                accessibilityLabel="Pick your country"
+                onPress={() => setPicker(true)}
+                style={s.textLink}
+              >
+                <Txt variant="bodyStrong" style={{ textDecorationLine: 'underline' }}>
+                  Not right? Pick your country
+                </Txt>
+              </Tap>
             </>
           ) : (
             <>
-              <View style={{ gap: 4 }}>
+              <View style={{ gap: 6 }}>
                 <Txt variant="label" tone="muted">
-                  LAST ONE
+                  LAST ONE!
                 </Txt>
                 <Txt variant="title">What are you into?</Txt>
-                <Txt tone="muted">Pick a few.</Txt>
+                <Txt tone="muted">Pick a few and we’ll fill your feed with them.</Txt>
               </View>
               <Animated.View style={[s.grid, shakeStyle]}>
                 {categories.map((cat, i) => {
@@ -202,7 +320,7 @@ export default function Onboarding() {
                           );
                         }}
                         haptic="tap"
-                        scaleTo={0.96}
+                        scaleTo={0.95}
                         style={[s.interest, { width: tileW }, on && s.interestOn]}
                         testID={`interest-${cat.id}`}
                       >
@@ -225,21 +343,42 @@ export default function Onboarding() {
         </Animated.View>
       </ScrollView>
 
-      {step === 'interests' ? (
-        <View style={[s.footer, { paddingBottom: insets.bottom + space(2) }]}>
-          {hint ? (
-            <Txt variant="caption" align="center" accessibilityRole="alert">
-              {hint}
-            </Txt>
-          ) : null}
+      <View style={[s.footer, { paddingBottom: insets.bottom + space(2) }]}>
+        {hint ? (
+          <Txt
+            variant="caption"
+            align="center"
+            accessibilityRole="alert"
+            style={{ fontFamily: fonts.semibold }}
+          >
+            {hint}
+          </Txt>
+        ) : null}
+        {step === 'age' ? (
+          <Button label="Continue" onPress={continueAge} testID="onboarding-continue" />
+        ) : null}
+        {step === 'place' ? (
           <Button
-            label={interests.length ? `Continue with ${interests.length}` : 'Continue'}
+            label={`Continue with ${country.currency}`}
+            onPress={() => go('interests')}
+            testID="onboarding-continue"
+          />
+        ) : null}
+        {step === 'interests' ? (
+          <Button
+            label={interests.length ? `Show me my feed (${interests.length})` : 'Show me my feed'}
             onPress={finish}
             testID="onboarding-continue"
           />
-        </View>
-      ) : null}
-    </View>
+        ) : null}
+      </View>
+      <CountryPicker
+        visible={picker}
+        onClose={() => setPicker(false)}
+        selected={country.code}
+        onPick={(x) => setCountry(x)}
+      />
+    </KeyboardAvoidingView>
   );
 }
 
@@ -247,7 +386,7 @@ const useStyles = makeStyles((c) => ({
   screen: { flex: 1, backgroundColor: c.bg },
   welcomeTop: { paddingHorizontal: space(3) },
   collage: {
-    height: 250,
+    height: 240,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -269,7 +408,7 @@ const useStyles = makeStyles((c) => ({
     justifyContent: 'flex-end',
     paddingBottom: space(3),
   },
-  footer: { paddingHorizontal: space(3), gap: space(1.25) },
+  footer: { paddingHorizontal: space(3), gap: space(1.25), paddingTop: space(1) },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -277,18 +416,50 @@ const useStyles = makeStyles((c) => ({
     paddingHorizontal: space(1),
   },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  body: { paddingHorizontal: space(3), paddingTop: space(3), paddingBottom: space(4) },
-  option: {
+  body: {
+    paddingHorizontal: space(3),
+    paddingTop: space(3),
+    paddingBottom: space(4),
+    maxWidth: 560,
+    width: '100%',
+    alignSelf: 'center',
+  },
+  agree: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: 64,
-    paddingHorizontal: space(2),
+    alignItems: 'flex-start',
+    gap: space(1.5),
+    padding: space(2),
     borderRadius: radius.lg,
-    borderWidth: 1.5,
-    borderColor: c.borderStrong,
     backgroundColor: c.surface,
   },
+  box: {
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: c.borderStrong,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  boxOn: { backgroundColor: c.text, borderColor: c.text },
+  placeCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    padding: space(2),
+    borderRadius: radius.lg,
+    backgroundColor: c.surface,
+  },
+  placeIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: c.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  textLink: { alignSelf: 'center', height: 44, justifyContent: 'center' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1.25) },
   interest: {
     height: 92,

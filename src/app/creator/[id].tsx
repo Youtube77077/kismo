@@ -156,7 +156,13 @@ export default function CreatorProfile() {
         </View>
 
         {isMe ? (
-          <Button label="Start selling" icon={Radio} onPress={() => router.push('/create')} />
+          <Button
+            label={creator?.status === 'approved' ? 'Start selling' : 'Become a seller'}
+            icon={Radio}
+            onPress={() =>
+              router.push(creator?.status === 'approved' ? '/create' : '/seller/apply')
+            }
+          />
         ) : (
           <Button
             label={following ? 'Following' : 'Follow'}

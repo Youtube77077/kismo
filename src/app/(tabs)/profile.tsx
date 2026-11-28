@@ -1,6 +1,9 @@
 import { router } from 'expo-router';
 import {
+  BadgeCheck,
   BarChart3,
+  CreditCard,
+  Globe,
   ChevronRight,
   HeartHandshake,
   Info,
@@ -31,7 +34,7 @@ import { Txt } from '@/components/Txt';
 import { categoryLabel } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { formatMoney } from '@/lib/money';
-import { services, useUser, useWallet } from '@/services';
+import { services, useDraws, useUser, useWallet } from '@/services';
 import type { Appearance } from '@/theme/provider';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
@@ -89,6 +92,8 @@ export default function ProfileScreen() {
   const { c } = useTheme();
   const user = useUser();
   const { balance } = useWallet();
+  const { creators } = useDraws();
+  const sellerStatus = creators.me?.status;
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(user.name);
   const [sheet, setSheet] = useState(false);
@@ -186,12 +191,21 @@ export default function ProfileScreen() {
           <Txt variant="caption" tone="muted">
             Demo balance. No real payments are made.
           </Txt>
-          <Button
-            label="Add funds"
-            onPress={() => setSheet(true)}
-            testID="add-funds"
-            style={{ marginTop: space(1) }}
-          />
+          <View style={{ flexDirection: 'row', gap: space(1), marginTop: space(1) }}>
+            <Button
+              label="Add funds"
+              onPress={() => setSheet(true)}
+              testID="add-funds"
+              style={{ flex: 1 }}
+            />
+            <Button
+              label="Cash out"
+              variant="secondary"
+              onPress={() => router.push('/cashout')}
+              testID="cash-out"
+              style={{ flex: 0.8 }}
+            />
+          </View>
         </View>
 
         <Txt variant="label" tone="muted" style={s.group}>
@@ -228,13 +242,27 @@ export default function ProfileScreen() {
         <Txt variant="label" tone="muted" style={s.group}>
           SELLING
         </Txt>
-        <Row
-          icon={Radio}
-          title="Start selling"
-          hint="Go live with several items, or list one"
-          onPress={() => router.push('/create')}
-          testID="profile-sell"
-        />
+        {sellerStatus === 'approved' ? (
+          <Row
+            icon={Radio}
+            title="Start selling"
+            hint="Go live with several items, or list one"
+            onPress={() => router.push('/create')}
+            testID="profile-sell"
+          />
+        ) : (
+          <Row
+            icon={BadgeCheck}
+            title={sellerStatus === 'pending' ? 'Seller application sent' : 'Become a seller'}
+            hint={
+              sellerStatus === 'pending'
+                ? 'We’re taking a look, hang tight'
+                : 'Sell your stuff live. Takes a minute.'
+            }
+            onPress={() => router.push('/seller/apply')}
+            testID="profile-become-seller"
+          />
+        )}
         <Row
           icon={Store}
           title="Your shop"
@@ -246,6 +274,24 @@ export default function ProfileScreen() {
           ACCOUNT
         </Txt>
         <Row
+          icon={CreditCard}
+          title="Payment methods"
+          hint={
+            user.cards.length
+              ? `${user.cards.length} card${user.cards.length > 1 ? 's' : ''} saved`
+              : 'Add a card'
+          }
+          onPress={() => router.push('/settings/cards')}
+          testID="profile-cards"
+        />
+        <Row
+          icon={Globe}
+          title="Currency & country"
+          hint={`Prices in ${user.currency}`}
+          onPress={() => router.push('/settings/currency')}
+          testID="profile-currency"
+        />
+        <Row
           icon={ReceiptText}
           title="Payments"
           hint="Tickets, refunds and payouts"
@@ -253,8 +299,8 @@ export default function ProfileScreen() {
         />
         <Row
           icon={HeartHandshake}
-          title="Safer play"
-          hint="Limits, breaks and pausing"
+          title="Advanced settings"
+          hint="Spending and screen time limits, breaks"
           onPress={() => router.push('/safer-play')}
           testID="profile-safer-play"
         />

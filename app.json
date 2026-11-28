@@ -13,7 +13,8 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSPhotoLibraryUsageDescription": "Pick photos of the item you want to show."
+        "NSPhotoLibraryUsageDescription": "Pick photos of the item you want to show.",
+        "NSLocationWhenInUseUsageDescription": "We use your location once to show prices in your currency."
       }
     },
     "android": {
@@ -50,7 +51,14 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
-      ]
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "We use your location once to show prices in your currency."
+        }
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

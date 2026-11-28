@@ -1,4 +1,4 @@
-import { BellRing, Coffee, Gauge, LifeBuoy, PauseCircle } from 'lucide-react-native';
+import { BellRing, Clock, Coffee, Gauge, LifeBuoy, PauseCircle } from 'lucide-react-native';
 import { ScrollView, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +14,7 @@ import type { SaferPlay } from '@/store/user';
 import { makeStyles, radius, space, useTheme } from '@/theme';
 
 const LIMITS: (number | null)[] = [null, 2_000, 5_000, 10_000, 25_000];
+const SCREEN: (number | null)[] = [null, 30, 60, 120, 180];
 const BREAKS = [
   { label: '24 hours', ms: 24 * 3_600_000 },
   { label: '7 days', ms: 7 * 24 * 3_600_000 },
@@ -65,11 +66,11 @@ export default function SaferPlayScreen() {
 
   return (
     <Screen>
-      <TopBar title="Safer play" right={<DemoBadge />} />
+      <TopBar title="Advanced settings" right={<DemoBadge />} fallback="/profile" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >
-        <Txt color={c.muted}>Stay in control. Changes apply straight away.</Txt>
+        <Txt color={c.muted}>Set your own limits. They’re all off until you turn them on.</Txt>
 
         <Card
           icon={Gauge}
@@ -77,18 +78,46 @@ export default function SaferPlayScreen() {
           body={
             sp.dailyLimit
               ? `${formatMoney(Math.max(0, sp.dailyLimit - spentToday))} of ${formatMoney(sp.dailyLimit)} left today`
-              : 'No limit set'
+              : 'Off'
           }
         >
           <View style={styles.wrap}>
             {LIMITS.map((l) => (
               <Chip
                 key={String(l)}
-                label={l == null ? 'No limit' : formatMoney(l)}
+                label={l == null ? 'Off' : formatMoney(l)}
                 selected={sp.dailyLimit === l}
                 onPress={() => {
                   set({ dailyLimit: l });
                   toast(l == null ? 'Limit removed' : `Daily limit set to ${formatMoney(l)}`);
+                }}
+              />
+            ))}
+          </View>
+        </Card>
+
+        <Card
+          icon={Clock}
+          title="Daily screen time"
+          body={
+            sp.screenMinutes
+              ? `${Math.max(0, sp.screenMinutes - Math.floor((user.usage.seconds ?? 0) / 60))} of ${sp.screenMinutes} minutes left today`
+              : 'Off'
+          }
+        >
+          <View style={styles.wrap}>
+            {SCREEN.map((m) => (
+              <Chip
+                key={String(m)}
+                label={m == null ? 'Off' : m < 60 ? `${m} min` : `${m / 60} h`}
+                selected={sp.screenMinutes === m}
+                onPress={() => {
+                  set({ screenMinutes: m });
+                  toast(
+                    m == null
+                      ? 'Screen time limit off'
+                      : `Daily limit set to ${m < 60 ? `${m} minutes` : `${m / 60} hours`}`,
+                  );
                 }}
               />
             ))}
