@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import { services } from '@/services';
 
 export default function DemoSetup() {
-  const { to, name, speed, theme } = useLocalSearchParams<{
+  const { to, name, speed, theme, seller } = useLocalSearchParams<{
     to?: string;
     name?: string;
     speed?: string;
     theme?: string;
+    seller?: string;
   }>();
   const [done, setDone] = useState(false);
   useEffect(() => {
