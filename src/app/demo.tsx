@@ -4,9 +4,15 @@ import { useEffect, useState } from 'react';
 import { services } from '@/services';
 
 export default function DemoSetup() {
-  const { to, name } = useLocalSearchParams<{ to?: string; name?: string }>();
+  const { to, name, speed } = useLocalSearchParams<{
+    to?: string;
+    name?: string;
+    speed?: string;
+  }>();
   const [done, setDone] = useState(false);
   useEffect(() => {
+    const s = Number(speed);
+    if (s >= 1 && s <= 20) services.admin.setSpeed(s);
     services.user
       .update({
         onboarded: true,
@@ -16,7 +22,7 @@ export default function DemoSetup() {
         name: name ?? 'Alex',
       })
       .then(() => setDone(true));
-  }, [name]);
+  }, [name, speed]);
   if (!done) return null;
   return <Redirect href={(to && to.startsWith('/') ? to : '/home') as never} />;
 }

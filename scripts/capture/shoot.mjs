@@ -34,6 +34,9 @@ async function newPage(browser) {
     deviceScaleFactor: scale,
     isMobile: true,
     hasTouch: true,
+    ...(process.env.VIDEO_DIR
+      ? { recordVideo: { dir: process.env.VIDEO_DIR, size: { width: 390, height: 844 } } }
+      : {}),
   });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
@@ -95,6 +98,55 @@ const flows = {
     await shot(page, '11-home-soon');
     await ctx.close();
   },
+  async room(browser) {
+    const { ctx, page } = await newPage(browser);
+    await page.goto(`${base}/demo?to=${encodeURIComponent('/home')}&speed=3`);
+    await wait(2500);
+    await page
+      .getByTestId('draw-card')
+      .nth(Number(process.env.CARD ?? 2))
+      .click();
+    await wait(3500);
+    await shot(page, '20-room-live');
+    const buy = page.getByTestId('buy-ticket');
+    if (await buy.count()) {
+      await buy.click();
+      await wait(700);
+      await page.getByLabel('5 tickets').click();
+      await wait(300);
+      await shot(page, '21-room-buy-sheet');
+      await page.getByTestId('confirm-buy').click();
+      await wait(1400);
+      await shot(page, '22-room-bought');
+    }
+    for (let i = 0; i < 120; i++) {
+      const text = await page.locator('body').innerText();
+      if (text.includes('The draw starts in')) {
+        await shot(page, '23-room-sold-out');
+        break;
+      }
+      await wait(500);
+    }
+    for (let i = 0; i < 40; i++) {
+      const text = await page.locator('body').innerText();
+      if (text.includes('DRAWING FROM')) {
+        await wait(2200);
+        await shot(page, '24-room-drawing');
+        break;
+      }
+      await wait(250);
+    }
+    for (let i = 0; i < 60; i++) {
+      const text = await page.locator('body').innerText();
+      if (text.includes('WINNING TICKET') || text.includes('YOU WON')) {
+        await wait(600);
+        await shot(page, '25-room-winner');
+        break;
+      }
+      await wait(250);
+    }
+    await ctx.close();
+  },
   async route(browser, path, name, { delay = 2000, actions } = {}) {
     const { ctx, page } = await newPage(browser);
     await page.goto(`${base}/demo?to=${encodeURIComponent(path)}`);
@@ -108,6 +160,7 @@ const flows = {
 const browser = await chromium.launch();
 try {
   if (!only.length || only.includes('onboarding')) await flows.onboarding(browser);
+  if (only.includes('room')) await flows.room(browser);
   const routes = (process.env.ROUTES ?? '').split(',').filter(Boolean);
   for (const r of routes) {
     const [path, name] = r.split('=');
