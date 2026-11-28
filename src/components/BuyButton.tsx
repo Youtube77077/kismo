@@ -11,6 +11,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptics } from '@/lib/haptics';
+import { allInPrice } from '@/lib/fees';
 import { formatMoney } from '@/lib/money';
 import { services, useUser, useWallet } from '@/services';
 import { ActionError, capFor, ticketsOf } from '@/sim/engine';
@@ -150,7 +151,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
                   >
                     <Txt variant="heading">{q}</Txt>
                     <Txt variant="caption" style={{ fontFamily: fonts.semibold }}>
-                      {formatMoney(quote.subtotal, { forceDecimals: quote.subtotal % 100 !== 0 })}
+                      {formatMoney(quote.total, { forceDecimals: quote.total % 100 !== 0 })}
                     </Txt>
                     {quote.discountRate > 0 ? (
                       <View style={s.save}>
@@ -167,8 +168,8 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
             )}
           </View>
           <Txt variant="caption" tone="muted">
-            Plus {formatMoney(feeOne, { forceDecimals: true })} fees per ticket. Money is held
-            safely until delivery.
+            Prices include a {formatMoney(feeOne, { forceDecimals: true })} fee per ticket. Money is
+            held safely until delivery.
           </Txt>
         </Animated.View>
       ) : null}
@@ -180,7 +181,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
               ? 'Sales closed'
               : atCap
                 ? 'Ticket limit reached'
-                : `Buy 1 ticket for ${formatMoney(draw.ticketPrice)}`
+                : `Buy 1 ticket for ${formatMoney(allInPrice(draw.ticketPrice))}`
           }
           accessibilityHint="Hold to buy more than one"
           onPress={
@@ -218,7 +219,11 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
             </View>
           ) : (
             <Txt style={s.price} color={fixed.black}>
-              {soldOut ? 'Sold out' : atCap ? 'Limit reached' : formatMoney(draw.ticketPrice)}
+              {soldOut
+                ? 'Sold out'
+                : atCap
+                  ? 'Limit reached'
+                  : formatMoney(allInPrice(draw.ticketPrice))}
             </Txt>
           )}
         </Tap>

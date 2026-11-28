@@ -98,6 +98,7 @@ function meAsCreator(user: UserProfile, now: number): Creator {
     joinedAt: now,
     pastDraws: 0,
     linked: [],
+    currency: user.currency,
   };
 }
 

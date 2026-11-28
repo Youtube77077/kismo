@@ -4,6 +4,7 @@ import { BadgeCheck } from 'lucide-react-native';
 import { memo } from 'react';
 import { View } from 'react-native';
 
+import { allInPrice } from '@/lib/fees';
 import type { Creator, Draw, Show } from '@/sim/types';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
@@ -95,7 +96,7 @@ export const ShowTile = memo(function ShowTile({
         {current ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
             {live ? <View style={s.sellDot} /> : null}
-            <Money cents={current.ticketPrice} variant="caption" color={fixed.lime} />
+            <Money cents={allInPrice(current.ticketPrice)} variant="caption" color={fixed.lime} />
             <Txt
               variant="caption"
               color="rgba(255,255,255,0.85)"
@@ -154,7 +155,7 @@ export const ListingTile = memo(function ListingTile({
           gap: 4,
         }}
       >
-        <Money cents={draw.ticketPrice} variant="subheading" />
+        <Money cents={allInPrice(draw.ticketPrice)} variant="subheading" />
         <Txt variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
           {draw.ticketsSold}/{draw.totalTickets}
         </Txt>
@@ -204,7 +205,7 @@ export const ListingRow = memo(function ListingRow({
           {draw.item.title}
         </Txt>
         <CreatorLine creator={creator} size={16} />
-        <Money cents={draw.ticketPrice} variant="caption" />
+        <Money cents={allInPrice(draw.ticketPrice)} variant="caption" />
       </View>
       {right}
     </Tap>

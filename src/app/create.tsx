@@ -34,8 +34,8 @@ import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categories, categoryById, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
-import { maxTicketsPerPerson, projectDraw } from '@/lib/fees';
-import { formatMoney, toCents } from '@/lib/money';
+import { allInPrice, maxTicketsPerPerson, projectDraw } from '@/lib/fees';
+import { currencySymbol, formatMoney, fromCurrency } from '@/lib/money';
 import { services, useDraws } from '@/services';
 import { validateDraw, type CreateDrawInput } from '@/sim/engine';
 import type { ArtKey, ImageRef, SaleTimer } from '@/sim/types';
@@ -147,9 +147,9 @@ function CreateForm() {
   const [errors, setErrors] = useState<Partial<Record<keyof CreateDrawInput, string>>>({});
   const [busy, setBusy] = useState(false);
 
-  const priceCents = toCents(parseAmount(price));
+  const priceCents = fromCurrency(parseAmount(price));
   const ticketCount = Math.floor(parseAmount(tickets));
-  const valueCents = toCents(parseAmount(value));
+  const valueCents = fromCurrency(parseAmount(value));
   const projection = useMemo(() => projectDraw(priceCents, ticketCount), [priceCents, ticketCount]);
   const timer = TIMERS.find((t) => t.id === timerId)?.timer ?? null;
   const formTouched = title.trim().length > 0 || images.length > 0;
@@ -540,7 +540,7 @@ function CreateForm() {
 
           <Field label="What it’s worth" error={errors.value} hint="Helps people see the deal.">
             <View style={[s.inputRow, errors.value && s.inputError]}>
-              <Txt tone="muted">{formatMoney(0).replace(/[0-9.,\s]/g, '')}</Txt>
+              <Txt tone="muted">{currencySymbol()}</Txt>
               <TextInput
                 value={value}
                 onChangeText={setValue}
@@ -557,7 +557,7 @@ function CreateForm() {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Field label="Ticket price" error={errors.ticketPrice}>
                 <View style={[s.inputRow, errors.ticketPrice && s.inputError]}>
-                  <Txt tone="muted">{formatMoney(0).replace(/[0-9.,\s]/g, '')}</Txt>
+                  <Txt tone="muted">{currencySymbol()}</Txt>
                   <TextInput
                     value={price}
                     onChangeText={setPrice}
@@ -652,8 +652,9 @@ function CreateForm() {
               <Money cents={projection.sellerReceives} variant="title" />
             </View>
             <Txt variant="caption" tone="muted">
-              Up to {maxTicketsPerPerson(priceCents || 100, ticketCount || 10)} tickets per person.
-              Paid out once the winner confirms delivery.
+              Buyers pay {formatMoney(allInPrice(priceCents || 100), { forceDecimals: true })} per
+              ticket incl. fees. Up to {maxTicketsPerPerson(priceCents || 100, ticketCount || 10)}{' '}
+              tickets per person. Paid out once the winner confirms delivery.
             </Txt>
           </View>
 

@@ -387,6 +387,15 @@ export function seedCreators(now: number): Record<string, Creator> {
     out[rest.id] = {
       ...rest,
       linked: linkedFor[rest.id] ?? [],
+      currency: ['London', 'Manchester', 'Leeds'].includes(rest.city)
+        ? 'GBP'
+        : rest.city === 'Stockholm'
+          ? 'SEK'
+          : rest.city === 'Copenhagen'
+            ? 'DKK'
+            : rest.city === 'Prague'
+              ? 'CZK'
+              : 'EUR',
       status: status ?? 'approved',
       joinedAt: now - joinedDaysAgo * DAY,
       appliedAt: status === 'pending' ? now - joinedDaysAgo * DAY : undefined,

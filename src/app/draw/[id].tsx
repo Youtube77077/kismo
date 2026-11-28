@@ -19,12 +19,14 @@ import { ErrorState } from '@/components/StateViews';
 import { Tap } from '@/components/Tap';
 import { Txt } from '@/components/Txt';
 import { categoryLabel, subLabel } from '@/data/categories';
-import { formatMoney } from '@/lib/money';
+import { allInPrice } from '@/lib/fees';
+import { displayCurrency, formatIn, formatMoney } from '@/lib/money';
 import { services, useDraws } from '@/services';
 import { capFor, ticketsOf } from '@/sim/engine';
 import { ME } from '@/sim/types';
 import { useApp } from '@/store';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
+import type { CurrencyCode } from '@config/currencies';
 
 export default function ListingPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -157,7 +159,7 @@ export default function ListingPage() {
               <Txt variant="caption" tone="muted">
                 Per ticket
               </Txt>
-              <Money cents={draw.ticketPrice} variant="title" />
+              <Money cents={allInPrice(draw.ticketPrice)} variant="title" />
             </View>
             <View style={{ alignItems: 'flex-end', gap: 2 }}>
               <Txt variant="caption" tone="muted">
@@ -188,6 +190,13 @@ export default function ListingPage() {
           ) : null}
         </View>
 
+        {creator?.currency && creator.currency !== displayCurrency() ? (
+          <Txt variant="caption" tone="muted">
+            Seller’s price:{' '}
+            {formatIn(draw.ticketPrice, creator.currency as CurrencyCode, { forceDecimals: true })}{' '}
+            per ticket · shown in your currency
+          </Txt>
+        ) : null}
         <View style={s.rules}>
           <View style={s.rule}>
             <Users size={16} color={c.muted} />

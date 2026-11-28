@@ -114,3 +114,7 @@ export function projectDraw(
     sellerReceives: payout,
   };
 }
+
+export function allInPrice(ticketPrice: Cents): Cents {
+  return ticketPrice + feePerTicket(ticketPrice);
+}

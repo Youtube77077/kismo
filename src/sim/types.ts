@@ -53,6 +53,7 @@ export type Creator = {
   appliedAt?: number;
   pastDraws: number;
   linked: string[];
+  currency?: string;
 };
 
 export type DrawStatus =
