@@ -103,7 +103,7 @@ export const ShowTile = memo(function ShowTile({
               numberOfLines={1}
               style={{ flexShrink: 1 }}
             >
-              {live ? `Selling now · ${current.item.title}` : current.item.title}
+              {current.item.title}
             </Txt>
           </View>
         ) : null}

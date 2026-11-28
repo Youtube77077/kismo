@@ -401,7 +401,7 @@ export default function Admin() {
           </View>
           <View style={styles.heroValue}>
             <Txt style={styles.heroNum} numberOfLines={1} adjustsFontSizeToFit>
-              {formatMoney(p.revenue)}
+              {formatMoney(Math.round(p.revenue / 100) * 100)}
             </Txt>
           </View>
           <View style={styles.row6}>
@@ -532,8 +532,8 @@ const useStyles = makeStyles((c) => ({
   heroValue: { flexDirection: 'row', alignItems: 'center', gap: space(1) },
   heroNum: {
     fontFamily: fonts.bold,
-    fontSize: 48,
-    lineHeight: 54,
+    fontSize: 42,
+    lineHeight: 48,
     letterSpacing: -1.5,
     color: c.text,
     fontVariant: ['tabular-nums'],
@@ -571,7 +571,7 @@ const useStyles = makeStyles((c) => ({
     paddingVertical: space(0.75),
   },
   plot: { flexDirection: 'row', height: CHART_H, gap: space(1) },
-  yAxis: { justifyContent: 'space-between', width: 34 },
+  yAxis: { justifyContent: 'space-between', width: 46 },
   yLabel: { fontSize: 10, marginTop: -6, marginBottom: -6 },
   bars: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   grid: {
@@ -583,7 +583,7 @@ const useStyles = makeStyles((c) => ({
   },
   barHit: { flex: 1, height: '100%', justifyContent: 'flex-end' },
   bar: { borderTopLeftRadius: 4, borderTopRightRadius: 4, width: '100%' },
-  xAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 42 },
+  xAxis: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 54 },
   splitBar: { flexDirection: 'row', height: 20 },
   splitSeg: { height: 20 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: space(2) },

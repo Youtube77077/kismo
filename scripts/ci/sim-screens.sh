@@ -47,19 +47,21 @@ shot 01-onboarding 12
 
 open_url "kismo://demo?to=%2Fhome&name=Alex"
 shot 02-home 8
-open_url "kismo://hot"
+open_url "kismo://lives"
 shot 03-live-room 8
-open_url "kismo://create"
-shot 04-start-a-draw
-open_url "kismo://tickets"
-shot 05-tickets
-open_url "kismo://wallet"
-shot 06-wallet
+open_url "kismo://categories"
+shot 04-categories
+open_url "kismo://activity"
+shot 05-activity
+open_url "kismo://profile"
+shot 06-profile
 open_url "kismo://admin"
 shot 07-admin
-open_url "kismo://more"
-shot 08-more
-open_url "kismo://safer-play"
-shot 09-safer-play
+open_url "kismo://demo?to=%2Fcreate&seller=1"
+shot 08-start-selling 8
+open_url "kismo://settings/currency"
+shot 09-currency
+open_url "kismo://cashout"
+shot 10-cash-out
 
 xcrun simctl shutdown "$DEVICE_ID" || true

@@ -194,7 +194,8 @@ function seedHistory(now: number, rng: Rng): { ledger: Entry[]; dayStats: DaySta
     let draws = Math.round(52 * growth * weekend * noise);
     if (d === 0) draws = Math.max(1, Math.round(draws * dayFraction));
     const avgRaised = 1150 + rng.int(0, 450);
-    const p = projectDraw(100, draws * avgRaised);
+    const avgTicket = 650;
+    const p = projectDraw(avgTicket, Math.round((draws * avgRaised * 100) / avgTicket));
     const ts = d === 0 ? now - MINUTE : dayStart + 14 * 60 * MINUTE;
     const hold = 'hold:history';
     ledger.push(

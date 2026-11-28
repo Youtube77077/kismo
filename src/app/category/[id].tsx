@@ -75,6 +75,7 @@ export default function CategoryPage() {
       <ScrollView
         contentContainerStyle={{
           paddingHorizontal: space(2),
+          paddingTop: space(1),
           paddingBottom: insets.bottom + space(4),
           gap: space(2.5),
           maxWidth: 640,

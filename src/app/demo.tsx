@@ -31,7 +31,7 @@ export default function DemoSetup() {
             categories: ['shoes', 'accessories'],
             about: 'Sneakers and watches.',
           });
-          services.admin.setCreatorStatus('me', 'approved');
+          await services.admin.setCreatorStatus('me', 'approved');
         }
         setDone(true);
       });

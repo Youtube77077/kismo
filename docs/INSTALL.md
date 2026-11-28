@@ -114,10 +114,11 @@ xcrun simctl install booted Kismo.app
 
 These open straight to a screen (Safari, Notes or `xcrun simctl openurl booted …`):
 
-| Link                              | Opens                               |
-| --------------------------------- | ----------------------------------- |
-| `kismo://hot`                     | The busiest live draw               |
-| `kismo://admin`                   | Admin panel                         |
-| `kismo://demo?to=%2Fhome&speed=5` | Skips setup, opens Home at 5× speed |
+| Link                                 | Opens                               |
+| ------------------------------------ | ----------------------------------- |
+| `kismo://lives`                      | Swipe through live shows            |
+| `kismo://admin`                      | Admin panel                         |
+| `kismo://demo?to=%2Fhome&speed=5`    | Skips setup, opens Home at 5× speed |
+| `kismo://demo?to=%2Fcreate&seller=1` | Skips setup as an approved seller   |
 
 The admin panel also opens by holding the Kismo logo on Home for a moment.

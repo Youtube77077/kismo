@@ -48,9 +48,7 @@ jobs:
           npx playwright install --with-deps chromium
           node scripts/capture/serve.mjs dist 4173 &
           sleep 2
-          BASE_URL=http://localhost:4173 OUT_DIR=web-screens SCALE=2 \
-            ROUTES="/home=20-home,/hot=21-live-room,/create=22-start-a-draw,/tickets=23-tickets,/wallet=24-wallet,/admin=25-admin,/more=26-more,/safer-play=27-safer-play" \
-            node scripts/capture/shoot.mjs onboarding
+          BASE_URL=http://localhost:4173 OUT_DIR=web-screens SCALE=2 THEMES=dark,light node scripts/capture/shoot.mjs
 
       - uses: actions/upload-artifact@v4
         if: always()

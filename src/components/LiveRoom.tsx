@@ -544,7 +544,7 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
       </View>
 
       {draw.status === 'closing' || showReel ? null : (
-        <View style={[s.rail, { bottom: bottomInset + 250 }]}>
+        <View style={[s.rail, { bottom: bottomInset + 352 }]}>
           <Tap
             accessibilityLabel="Send a heart"
             onPress={sendHeart}
@@ -761,7 +761,7 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
       </View>
 
       {active ? (
-        <View pointerEvents="none" style={[s.heartsSlot, { bottom: bottomInset + 300 }]}>
+        <View pointerEvents="none" style={[s.heartsSlot, { bottom: bottomInset + 420 }]}>
           <FloatingHearts ref={hearts} />
         </View>
       ) : null}
@@ -822,8 +822,8 @@ const useStyles = makeStyles(() => ({
     paddingHorizontal: 10,
     height: 28,
   },
-  rail: { position: 'absolute', right: space(1), gap: space(2), alignItems: 'center' },
-  railBtn: { alignItems: 'center', gap: 4, width: 56, paddingVertical: 4 },
+  rail: { position: 'absolute', right: space(1), gap: space(1.25), alignItems: 'center' },
+  railBtn: { alignItems: 'center', gap: 2, width: 52, paddingVertical: 2 },
   railLabel: { fontSize: 10, letterSpacing: 0.2 },
   badge: {
     position: 'absolute',
