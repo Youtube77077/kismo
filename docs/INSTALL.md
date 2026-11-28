@@ -8,7 +8,7 @@ attaches the results to the run.
 1. Open the repository on GitHub and go to **Actions → iOS build**.
 2. Open the latest green run.
 3. Scroll to **Artifacts** and download:
-   - **Kismo-ipa** — the app for iPhone (`Kismo-signed.ipa` or `Kismo-unsigned.ipa`).
+   - **Kismo-unsigned.ipa** (or **Kismo-signed.ipa**) — the app for iPhone, downloaded as a plain `.ipa` file.
    - **simulator-screenshots** — screenshots taken in the iOS Simulator during the run.
    - **web-screenshots** — the same screens rendered in a browser.
    - **Kismo-simulator-app** — a build for the iOS Simulator on a Mac.
@@ -28,7 +28,7 @@ it on your own computer with your Apple ID using a sideloading tool.
 
 1. Install [Sideloadly](https://sideloadly.io) and, on Windows, iTunes and iCloud
    from Apple's website (not the Microsoft Store).
-2. Unzip the **Kismo-ipa** artifact to get `Kismo-unsigned.ipa`.
+2. Download the **Kismo-unsigned.ipa** artifact.
 3. Connect your iPhone with a cable and tap **Trust** on the phone.
 4. Open Sideloadly, drag the `.ipa` into it, enter your Apple ID and press **Start**.
 5. On the iPhone: **Settings → General → VPN & Device Management**, tap your

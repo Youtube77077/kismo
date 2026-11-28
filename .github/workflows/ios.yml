@@ -213,10 +213,10 @@ jobs:
         if: always() && env.HAS_SIGNING == 'true'
         run: security delete-keychain $RUNNER_TEMP/build.keychain-db || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: Kismo-ipa
           path: Kismo-*.ipa
+          archive: false
           if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
