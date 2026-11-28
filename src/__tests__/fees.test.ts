@@ -14,15 +14,16 @@ describe('fees', () => {
   it('reads the configured rates', () => {
     expect(economics.sellerRate).toBe(0.08);
     expect(economics.buyerFee.low).toBe(50);
-    expect(economics.buyerFee.high).toBe(75);
+    expect(economics.buyerFee.high).toBe(150);
+    expect(economics.fxMargin).toBe(0.015);
   });
 
-  it('charges 50 cents up to $15 per ticket and 75 cents above', () => {
+  it('charges 50 cents up to $15 per ticket and 1.50 above', () => {
     expect(feePerTicket(1000)).toBe(50);
     expect(feePerTicket(1388)).toBe(50);
     expect(feePerTicket(1389)).toBe(50);
-    expect(feePerTicket(1400)).toBe(75);
-    expect(feePerTicket(2500)).toBe(75);
+    expect(feePerTicket(1400)).toBe(150);
+    expect(feePerTicket(2500)).toBe(150);
   });
 
   it('matches the 200 x 10 example with the flat buyer fee', () => {
@@ -36,7 +37,17 @@ describe('fees', () => {
 
   it('adds the buyer fee to every ticket', () => {
     expect(quoteOrder(1000, 1)).toMatchObject({ subtotal: 1000, fees: 50, total: 1050 });
-    expect(quoteOrder(2000, 3)).toMatchObject({ subtotal: 6000, fees: 225, total: 6225 });
+    expect(quoteOrder(2000, 3)).toMatchObject({ subtotal: 6000, fees: 450, total: 6450 });
+  });
+
+  it('adds 1.5% currency exchange only when currencies differ', () => {
+    expect(quoteOrder(2500, 1).fx).toBe(0);
+    expect(quoteOrder(2500, 1, { crossCurrency: true })).toMatchObject({
+      subtotal: 2500,
+      fees: 150,
+      fx: 40,
+      total: 2690,
+    });
   });
 
   it('gives slight bulk discounts on the ticket part only', () => {

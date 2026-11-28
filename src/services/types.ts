@@ -54,7 +54,7 @@ export type WalletSnapshot = {
 export interface WalletService {
   subscribe(listener: () => void): Unsubscribe;
   getSnapshot(): WalletSnapshot;
-  quote(ticketPrice: Cents, quantity: number): OrderQuote;
+  quote(ticketPrice: Cents, quantity: number, opts?: { crossCurrency?: boolean }): OrderQuote;
   addFunds(amount: Cents): Promise<void>;
   cashOut(amount: Cents): Promise<void>;
 }

@@ -136,16 +136,30 @@ function quantityRoll(rng: Rng): number {
   ] as const);
 }
 
-function recordPurchase(draw: Draw, ledger: Entry[], buyer: string, quantity: number, now: number) {
-  const quote = quoteOrder(draw.ticketPrice, quantity);
+function recordPurchase(
+  draw: Draw,
+  ledger: Entry[],
+  buyer: string,
+  quantity: number,
+  now: number,
+  crossCurrency = false,
+) {
+  const quote = quoteOrder(draw.ticketPrice, quantity, { crossCurrency });
   const from = buyer === ME ? Accounts.me : Accounts.crowd;
   const hold = Accounts.escrow(draw.id);
   const next: Entry[] = [
     makeEntry({ ts: now, from, to: hold, amount: quote.subtotal, kind: 'ticket', drawId: draw.id }),
   ];
-  if (quote.fees > 0)
+  if (quote.fees + quote.fx > 0)
     next.push(
-      makeEntry({ ts: now, from, to: hold, amount: quote.fees, kind: 'fee_hold', drawId: draw.id }),
+      makeEntry({
+        ts: now,
+        from,
+        to: hold,
+        amount: quote.fees + quote.fx,
+        kind: 'fee_hold',
+        drawId: draw.id,
+      }),
     );
   const holder = { buyer, first: draw.ticketsSold + 1, count: quantity, at: now };
   return {
@@ -920,6 +934,7 @@ export function buyTickets(
   drawId: string,
   quantity: number,
   displayName: string,
+  opts: { crossCurrency?: boolean } = {},
 ): TickResult {
   const draw = world.draws[drawId];
   if (!draw)
@@ -948,7 +963,7 @@ export function buyTickets(
         : 'You’ve reached the limit for this draw.',
     );
   }
-  const quote = quoteOrder(draw.ticketPrice, quantity);
+  const quote = quoteOrder(draw.ticketPrice, quantity, { crossCurrency: opts.crossCurrency });
   const balance = balanceOf(world.ledger, Accounts.me);
   if (quote.total > balance)
     throw new ActionError(
@@ -958,7 +973,7 @@ export function buyTickets(
 
   const now = world.now;
   const room = roomOf(draw);
-  const purchased = recordPurchase(draw, world.ledger, ME, quantity, now);
+  const purchased = recordPurchase(draw, world.ledger, ME, quantity, now, opts.crossCurrency);
   let next: Draw = purchased.draw;
   const ledger = purchased.ledger;
   const events: SimEvent[] = [{ type: 'purchase', drawId, buyer: ME, quantity }];

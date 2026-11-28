@@ -30,12 +30,14 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptics } from '@/lib/haptics';
+import { useAppActive } from '@/lib/useAppActive';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws, useUser } from '@/services';
 import { capFor, currentDrawOf, nextItemOf, nextItemStartsAt, ticketsOf } from '@/sim/engine';
 import { ME, type ChatMessage, type Draw, type Show } from '@/sim/types';
 import { useApp } from '@/store';
 import { fixed, fonts, makeStyles, radius, space, ThemeScope } from '@/theme';
+import { economics } from '@config/economics';
 
 import { Avatar } from './Avatar';
 import { BuyButton } from './BuyButton';
@@ -334,7 +336,10 @@ type Props = {
   onClose?: () => void;
 };
 
-function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
+function Room({ show, active: visible, height, bottomInset, topInset, onClose }: Props) {
+  const appActive = useAppActive();
+  const active = visible && appActive;
+  const [hd, setHd] = useState(economics.video.defaultQuality !== '480p');
   const s = useStyles();
   const { draws, creators, chat, now } = useDraws();
   const speed = useApp((st) => st.world.speed);
@@ -531,6 +536,17 @@ function Room({ show, active, height, bottomInset, topInset, onClose }: Props) {
         >
           {show.title}
         </Txt>
+        <Tap
+          accessibilityLabel={hd ? 'Video in HD. Tap for data saver' : 'Video in 480p. Tap for HD'}
+          onPress={() => setHd((v) => !v)}
+          style={s.qualityChip}
+          haptic="tap"
+          testID="video-quality"
+        >
+          <Txt variant="label" color={fixed.white}>
+            {hd ? 'HD' : '480p'}
+          </Txt>
+        </Tap>
         <Tap
           accessibilityLabel="Verify this draw"
           onPress={() => router.push(`/verify/${draw.id}`)}
@@ -957,6 +973,16 @@ const useStyles = makeStyles(() => ({
     fontVariant: ['tabular-nums'],
   },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
+  qualityChip: {
+    height: 28,
+    paddingHorizontal: 10,
+    borderRadius: radius.pill,
+    backgroundColor: 'rgba(11,11,11,0.6)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   follow: {
     height: 28,
     paddingHorizontal: 12,

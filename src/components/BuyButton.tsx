@@ -11,9 +11,8 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { haptics } from '@/lib/haptics';
-import { allInPrice } from '@/lib/fees';
 import { formatMoney } from '@/lib/money';
-import { services, useUser, useWallet } from '@/services';
+import { services, useDraws, useUser, useWallet } from '@/services';
 import { ActionError, capFor, ticketsOf } from '@/sim/engine';
 import { ME, type Draw } from '@/sim/types';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
@@ -34,6 +33,8 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
   const { c } = useTheme();
   const s = useStyles();
   const user = useUser();
+  const { creators } = useDraws();
+  const crossCurrency = (creators[draw.creatorId]?.currency ?? 'EUR') !== user.currency;
   const { spentToday } = useWallet();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -59,6 +60,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
     .sort((a, b) => a - b)
     .slice(0, 4);
   const feeOne = services.wallet.quote(draw.ticketPrice, 1).fees;
+  const oneTotal = services.wallet.quote(draw.ticketPrice, 1, { crossCurrency }).total;
 
   const fail = (title: string, fix: string) => {
     haptics.error();
@@ -76,7 +78,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
   const buy = async (quantity: number) => {
     if (busy) return;
     const sp = user.saferPlay;
-    const quote = services.wallet.quote(draw.ticketPrice, quantity);
+    const quote = services.wallet.quote(draw.ticketPrice, quantity, { crossCurrency });
     if (
       sp.selfExcluded ||
       (sp.coolOffUntil != null && sp.coolOffUntil > services.draws.getSnapshot().now)
@@ -139,7 +141,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
               <Txt variant="caption">You’ve reached the limit for this draw.</Txt>
             ) : (
               picks.map((q) => {
-                const quote = services.wallet.quote(draw.ticketPrice, q);
+                const quote = services.wallet.quote(draw.ticketPrice, q, { crossCurrency });
                 return (
                   <Tap
                     key={q}
@@ -168,8 +170,9 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
             )}
           </View>
           <Txt variant="caption" tone="muted">
-            Prices include a {formatMoney(feeOne, { forceDecimals: true })} fee per ticket. Money is
-            held safely until delivery.
+            Prices include a {formatMoney(feeOne, { forceDecimals: true })} fee per ticket
+            {crossCurrency ? ' and 1.5% currency exchange' : ''}. Money is held safely until
+            delivery.
           </Txt>
         </Animated.View>
       ) : null}
@@ -181,7 +184,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
               ? 'Sales closed'
               : atCap
                 ? 'Ticket limit reached'
-                : `Buy 1 ticket for ${formatMoney(allInPrice(draw.ticketPrice))}`
+                : `Buy 1 ticket for ${formatMoney(oneTotal)}`
           }
           accessibilityHint="Hold to buy more than one"
           onPress={
@@ -219,11 +222,7 @@ export function BuyButton({ draw, testID = 'buy-ticket' }: { draw: Draw; testID?
             </View>
           ) : (
             <Txt style={s.price} color={fixed.black}>
-              {soldOut
-                ? 'Sold out'
-                : atCap
-                  ? 'Limit reached'
-                  : formatMoney(allInPrice(draw.ticketPrice))}
+              {soldOut ? 'Sold out' : atCap ? 'Limit reached' : formatMoney(oneTotal)}
             </Txt>
           )}
         </Tap>

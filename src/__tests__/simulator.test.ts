@@ -201,7 +201,7 @@ describe('simulator', () => {
   it('pays the seller only after delivery', () => {
     const w0 = createWorld(NOW, createRng(12), seedFn);
     const made = createListing(w0, item({ ticketPrice: 1000, totalTickets: 20 }), me, seedFn);
-    let w = run(made.world, 150, createRng(13)).world;
+    let w = run(made.world, 200, createRng(13)).world;
     let d = w.draws[made.drawId]!;
     expect(d.status).toBe('complete');
     expect(d.delivery?.stage).not.toBe('paid');

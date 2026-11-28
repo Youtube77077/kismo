@@ -31,6 +31,7 @@ export type OrderQuote = {
   discountRate: number;
   subtotal: Cents;
   fees: Cents;
+  fx: Cents;
   total: Cents;
 };
 
@@ -50,14 +51,16 @@ export function feePerTicket(ticketPrice: Cents, rule: FeeRule = economics.buyer
 export function quoteOrder(
   ticketPrice: Cents,
   quantity: number,
-  tiers: readonly Tier[] = economics.volumeTiers,
+  opts: { tiers?: readonly Tier[]; crossCurrency?: boolean } = {},
 ): OrderQuote {
+  const tiers = opts.tiers ?? economics.volumeTiers;
   if (!Number.isInteger(quantity) || quantity < 1) throw new Error('quantity must be at least 1');
   const listTotal = ticketPrice * quantity;
   const discountRate = volumeRate(quantity, tiers);
   const discount = applyRate(listTotal, discountRate);
   const subtotal = listTotal - discount;
   const fees = feePerTicket(ticketPrice) * quantity;
+  const fx = opts.crossCurrency ? applyRate(subtotal + fees, economics.fxMargin) : 0;
   return {
     quantity,
     ticketPrice,
@@ -66,7 +69,8 @@ export function quoteOrder(
     discountRate,
     subtotal,
     fees,
-    total: subtotal + fees,
+    fx,
+    total: subtotal + fees + fx,
   };
 }
 

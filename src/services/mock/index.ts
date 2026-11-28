@@ -168,7 +168,7 @@ const walletSnapshot = memo<WalletSnapshot>(
 export const wallet: WalletService = {
   subscribe,
   getSnapshot: walletSnapshot,
-  quote: quoteOrder,
+  quote: (price, qty, opts) => quoteOrder(price, qty, opts),
   addFunds: async (amount) => {
     await latency();
     useApp.getState().topUp(amount);

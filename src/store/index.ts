@@ -118,12 +118,12 @@ export const useApp = create<AppState>()(
       focus: (roomId) => set((s) => ({ world: { ...s.world, focusedId: roomId } })),
       updateUser: (patch) => set((s) => ({ user: { ...s.user, ...patch } })),
       buy: (drawId, quantity) => {
-        const { world, events } = engine.buyTickets(
-          get().world,
-          drawId,
-          quantity,
-          displayName(get().user),
-        );
+        const { world: w0, user } = get();
+        const draw = w0.draws[drawId];
+        const sellerCurrency = draw ? (w0.creators[draw.creatorId]?.currency ?? 'EUR') : 'EUR';
+        const { world, events } = engine.buyTickets(w0, drawId, quantity, displayName(user), {
+          crossCurrency: sellerCurrency !== user.currency,
+        });
         set({ world });
         emit(events);
       },
