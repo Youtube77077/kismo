@@ -1,13 +1,12 @@
 import { router } from 'expo-router';
-import { BadgeCheck, Check, Clock, Store } from 'lucide-react-native';
+import { BadgeCheck, Check, ChevronDown, ChevronUp, Clock, Store } from 'lucide-react-native';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
 import { Chip } from '@/components/Chip';
-import { Confetti } from '@/components/Confetti';
 import { Screen, TopBar } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
 import { TextField } from '@/components/TextField';
@@ -36,6 +35,7 @@ export default function BecomeSeller() {
   const [instagram, setInstagram] = useState('');
   const [youtube, setYoutube] = useState('');
   const [anything, setAnything] = useState(false);
+  const [socialsOpen, setSocialsOpen] = useState(false);
   const [cats, setCats] = useState<CategoryId[]>(user.interests.slice(0, 2));
   const [about, setAbout] = useState('');
   const [agree, setAgree] = useState(false);
@@ -45,6 +45,7 @@ export default function BecomeSeller() {
 
   const submit = async () => {
     setShowErrors(true);
+    if ([tiktok, instagram, youtube].some((h) => handleError(h))) setSocialsOpen(true);
     if (nameError(fullName) || [tiktok, instagram, youtube].some((h) => handleError(h)))
       return haptics.error();
     if (!anything && cats.length === 0)
@@ -72,7 +73,7 @@ export default function BecomeSeller() {
         <TopBar title="Become a seller" fallback="/profile" />
         <View style={[s.done, { paddingBottom: insets.bottom + space(3) }]}>
           <Animated.View
-            entering={ZoomIn.springify().damping(12)}
+            entering={FadeIn.duration(220)}
             style={[s.doneIcon, approved && { backgroundColor: c.text }]}
           >
             {approved ? (
@@ -98,7 +99,6 @@ export default function BecomeSeller() {
             />
           ) : null}
         </View>
-        {approved ? <Confetti burstKey="seller-approved" count={60} /> : null}
       </Screen>
     );
   }
@@ -125,43 +125,60 @@ export default function BecomeSeller() {
             placeholder="Alex Morgan"
             testID="seller-name"
           />
-          <View style={{ gap: space(1) }}>
-            <Txt variant="label" tone="muted">
-              YOUR SOCIALS (OPTIONAL)
-            </Txt>
-            <Txt variant="caption" tone="muted">
-              Not needed, but it helps buyers trust you.
-            </Txt>
-            <TextField
-              label="TikTok"
-              value={tiktok}
-              onChangeText={setTiktok}
-              validate={handleError}
-              showErrors={showErrors}
-              placeholder="@yourname"
-              autoCapitalize="none"
-              testID="seller-tiktok"
-            />
-            <TextField
-              label="Instagram"
-              value={instagram}
-              onChangeText={setInstagram}
-              validate={handleError}
-              showErrors={showErrors}
-              placeholder="@yourname"
-              autoCapitalize="none"
-              testID="seller-instagram"
-            />
-            <TextField
-              label="YouTube"
-              value={youtube}
-              onChangeText={setYoutube}
-              validate={handleError}
-              showErrors={showErrors}
-              placeholder="@yourchannel"
-              autoCapitalize="none"
-              testID="seller-youtube"
-            />
+          <View style={s.socials}>
+            <Tap
+              accessibilityLabel={socialsOpen ? 'Hide socials' : 'Add your socials, optional'}
+              accessibilityState={{ expanded: socialsOpen }}
+              onPress={() => setSocialsOpen((v) => !v)}
+              style={s.socialsHead}
+              testID="socials-toggle"
+            >
+              <View style={{ flex: 1 }}>
+                <Txt variant="bodyStrong">Add your socials</Txt>
+                <Txt variant="caption" tone="muted">
+                  Optional. TikTok, Instagram or YouTube help buyers trust you.
+                </Txt>
+              </View>
+              {socialsOpen ? (
+                <ChevronUp size={20} color={c.text} />
+              ) : (
+                <ChevronDown size={20} color={c.text} />
+              )}
+            </Tap>
+            {socialsOpen ? (
+              <Animated.View entering={FadeInDown.duration(180)} style={{ gap: space(1.5) }}>
+                <TextField
+                  label="TikTok"
+                  value={tiktok}
+                  onChangeText={setTiktok}
+                  validate={handleError}
+                  showErrors={showErrors}
+                  placeholder="@yourname"
+                  autoCapitalize="none"
+                  testID="seller-tiktok"
+                />
+                <TextField
+                  label="Instagram"
+                  value={instagram}
+                  onChangeText={setInstagram}
+                  validate={handleError}
+                  showErrors={showErrors}
+                  placeholder="@yourname"
+                  autoCapitalize="none"
+                  testID="seller-instagram"
+                />
+                <TextField
+                  label="YouTube"
+                  value={youtube}
+                  onChangeText={setYoutube}
+                  validate={handleError}
+                  showErrors={showErrors}
+                  placeholder="@yourchannel"
+                  autoCapitalize="none"
+                  testID="seller-youtube"
+                />
+              </Animated.View>
+            ) : null}
           </View>
           <View style={{ gap: 6 }}>
             <Txt variant="label" tone="muted">
@@ -242,6 +259,13 @@ const useStyles = makeStyles((c) => ({
     alignSelf: 'center',
   },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1) },
+  socials: {
+    backgroundColor: c.surface,
+    borderRadius: radius.lg,
+    padding: space(2),
+    gap: space(1.5),
+  },
+  socialsHead: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
   agree: {
     flexDirection: 'row',
     alignItems: 'flex-start',

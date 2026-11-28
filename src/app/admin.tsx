@@ -13,14 +13,13 @@ import {
 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 
 import { Screen, TopBar } from '@/components/Screen';
-import { Slider } from '@/components/Slider';
 import { EmptyState } from '@/components/StateViews';
 import { Tap } from '@/components/Tap';
 import { toast } from '@/components/Toast';
@@ -273,12 +272,7 @@ function CreatorRow({ cr, now, reviewed }: { cr: Creator; now: number; reviewed?
     );
   };
   return (
-    <Animated.View
-      layout={LinearTransition.duration(220)}
-      entering={FadeIn.duration(200)}
-      exiting={FadeOut.duration(150)}
-      style={styles.creator}
-    >
+    <Animated.View entering={FadeIn.duration(200)} style={styles.creator}>
       <View style={styles.creatorTop}>
         <Avatar name={cr.name} size={44} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -454,19 +448,25 @@ export default function Admin() {
               {p.speed}×
             </Txt>
           </View>
-          <Slider
-            steps={SPEEDS}
-            value={p.speed}
-            onChange={(v) => services.admin.setSpeed(v)}
-            label="Simulator speed"
-            format={(v) => `${v} times`}
-          />
-          <View style={styles.speedLabels}>
-            {SPEEDS.map((s) => (
-              <Txt key={s} variant="label" color={s === p.speed ? c.text : c.muted}>
-                {s}×
-              </Txt>
-            ))}
+          <View style={styles.speedRow} accessibilityRole="radiogroup">
+            {SPEEDS.map((v) => {
+              const on = v === p.speed;
+              return (
+                <Tap
+                  key={v}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${v} times speed`}
+                  onPress={() => services.admin.setSpeed(v)}
+                  haptic="tap"
+                  style={[styles.speedBtn, on && styles.speedOn]}
+                >
+                  <Txt variant="bodyStrong" color={on ? c.inverse : c.text}>
+                    {v}×
+                  </Txt>
+                </Tap>
+              );
+            })}
           </View>
           <Txt variant="caption" color={c.muted}>
             Speeds up buyers, chat and deliveries for presentations. The draw animation always runs
@@ -517,6 +517,16 @@ export default function Admin() {
 }
 
 const useStyles = makeStyles((c) => ({
+  speedRow: { flexDirection: 'row', gap: space(1) },
+  speedBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: radius.md,
+    backgroundColor: c.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  speedOn: { backgroundColor: c.text },
   content: { paddingHorizontal: space(2), gap: space(1.5) },
   row6: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   hero: {

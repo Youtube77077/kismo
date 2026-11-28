@@ -1,9 +1,15 @@
 import { useFonts } from 'expo-font';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavThemeProvider } from 'expo-router';
+import {
+  DarkTheme,
+  DefaultTheme,
+  Stack,
+  ThemeProvider as NavThemeProvider,
+  type ErrorBoundaryProps,
+} from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View, type ImageStyle } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ImageStyle } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   type SharedValue,
@@ -258,6 +264,23 @@ function Themed({ ready }: { ready: boolean }) {
   );
 }
 
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={styles.errorWrap}>
+      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorBody}>
+        This screen hit a problem. Your tickets and balance are safe.
+      </Text>
+      <Text style={styles.errorCode} selectable numberOfLines={4}>
+        {error.message}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={retry} style={styles.errorBtn}>
+        <Text style={styles.errorBtnText}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     'TommySoft-Regular': require('@assets/fonts/TommySoft-Regular.otf'),
@@ -283,6 +306,25 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: palettes.dark.bg },
+  errorWrap: {
+    flex: 1,
+    backgroundColor: fixed.black,
+    justifyContent: 'center',
+    padding: 24,
+    gap: 12,
+  },
+  errorTitle: { color: fixed.white, fontSize: 24, fontWeight: '700' },
+  errorBody: { color: 'rgba(255,255,255,0.75)', fontSize: 15, lineHeight: 21 },
+  errorCode: { color: 'rgba(255,255,255,0.5)', fontSize: 12 },
+  errorBtn: {
+    marginTop: 12,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: fixed.lime,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorBtnText: { color: fixed.black, fontSize: 16, fontWeight: '700' },
   splash: {
     backgroundColor: fixed.black,
     alignItems: 'center',

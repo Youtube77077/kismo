@@ -17,6 +17,7 @@ import {
   nextItemOf,
   nextItemStartsAt,
   tick,
+  OPEN_CAPACITY,
   ticketRanges,
   ticketsOf,
   topUp,
@@ -391,5 +392,41 @@ describe('ticket numbers', () => {
     expect(ticketRanges(draw, 'me')).toEqual(['#1–3', '#6']);
     expect(ticketRanges(draw, 'ana')).toEqual(['#4–5']);
     expect(ticketRanges(draw, 'nobody')).toEqual([]);
+  });
+});
+
+describe('time-only draws', () => {
+  it('sells without a ticket limit and picks a winner when time runs out', () => {
+    const w0 = createWorld(NOW, createRng(21), seedFn);
+    const made = createListing(
+      w0,
+      item({ totalTickets: 0, openEnded: true, durationMinutes: 1 }),
+      me,
+      seedFn,
+    );
+    let w = made.world;
+    expect(w.draws[made.drawId]!.openEnded).toBe(true);
+    const rng = createRng(22);
+    for (let i = 0; i < 60 && w.draws[made.drawId]!.status !== 'complete'; i++)
+      w = run(w, 5, rng).world;
+    const d = w.draws[made.drawId]!;
+    expect(d.status).toBe('complete');
+    expect(d.ticketsSold).toBeGreaterThan(0);
+    expect(d.ticketsSold).toBeLessThan(OPEN_CAPACITY);
+    expect(d.winningTicket).toBeLessThanOrEqual(d.ticketsSold);
+    expect(trialBalance(w.ledger)).toBe(0);
+  });
+
+  it('asks for a time limit instead of a quiet timer', () => {
+    expect(
+      validateDraw(
+        item({ openEnded: true, totalTickets: 0, timer: { kind: 'quiet', seconds: 60 } }),
+      ),
+    ).toMatchObject({ field: 'timer' });
+    expect(
+      validateDraw(
+        item({ openEnded: true, totalTickets: 0, timer: { kind: 'fixed', seconds: 300 } }),
+      ),
+    ).toBeNull();
   });
 });

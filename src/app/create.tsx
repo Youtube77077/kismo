@@ -137,6 +137,7 @@ function CreateForm() {
   const [value, setValue] = useState('');
   const [price, setPrice] = useState('10');
   const [tickets, setTickets] = useState('200');
+  const [noLimit, setNoLimit] = useState(false);
   const [timerId, setTimerId] = useState('q60');
   const [listingMinutes, setListingMinutes] = useState(60);
   const [more, setMore] = useState(false);
@@ -149,8 +150,13 @@ function CreateForm() {
   const priceCents = fromCurrency(parseAmount(price));
   const ticketCount = Math.floor(parseAmount(tickets));
   const valueCents = fromCurrency(parseAmount(value));
-  const projection = useMemo(() => projectDraw(priceCents, ticketCount), [priceCents, ticketCount]);
+  const exampleCount = noLimit ? 200 : ticketCount;
+  const projection = useMemo(
+    () => projectDraw(priceCents, exampleCount),
+    [priceCents, exampleCount],
+  );
   const timer = TIMERS.find((t) => t.id === timerId)?.timer ?? null;
+  const timers = noLimit ? TIMERS.filter((t) => t.timer?.kind === 'fixed') : TIMERS;
   const formTouched = title.trim().length > 0 || images.length > 0;
 
   const input: CreateDrawInput = {
@@ -161,8 +167,9 @@ function CreateForm() {
     value: valueCents,
     images,
     ticketPrice: priceCents,
-    totalTickets: ticketCount,
-    minTickets: minimum ? Math.floor(parseAmount(minimum)) || null : null,
+    totalTickets: noLimit ? 0 : ticketCount,
+    openEnded: noLimit || undefined,
+    minTickets: !noLimit && minimum ? Math.floor(parseAmount(minimum)) || null : null,
     ifNotSoldOut,
     durationMinutes: mode === 'show' ? 20 : listingMinutes,
     timer: mode === 'show' ? timer : null,
@@ -367,7 +374,8 @@ function CreateForm() {
                         {q.title}
                       </Txt>
                       <Txt variant="caption" tone="muted" numberOfLines={1}>
-                        {formatMoney(q.ticketPrice)} × {q.totalTickets} · {timerText(q.timer)}
+                        {formatMoney(q.ticketPrice)} × {q.openEnded ? 'no limit' : q.totalTickets} ·{' '}
+                        {timerText(q.timer)}
                       </Txt>
                     </View>
                     <View style={s.moveCol}>
@@ -555,23 +563,51 @@ function CreateForm() {
             </View>
           </Field>
 
-          <View style={s.twoCol}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Field label="Ticket price" error={errors.ticketPrice}>
-                <View style={[s.inputRow, errors.ticketPrice && s.inputError]}>
-                  <Txt tone="muted">{currencySymbol()}</Txt>
-                  <TextInput
-                    value={price}
-                    onChangeText={setPrice}
-                    keyboardType="decimal-pad"
-                    style={s.inputFlex}
-                    accessibilityLabel="Ticket price"
-                  />
-                </View>
-              </Field>
+          <Field label="Ticket price" error={errors.ticketPrice}>
+            <View style={[s.inputRow, errors.ticketPrice && s.inputError]}>
+              <Txt tone="muted">{currencySymbol()}</Txt>
+              <TextInput
+                value={price}
+                onChangeText={setPrice}
+                keyboardType="decimal-pad"
+                style={s.inputFlex}
+                accessibilityLabel="Ticket price"
+              />
             </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Field label="Tickets" error={errors.totalTickets}>
+          </Field>
+
+          <Field
+            label="How many tickets"
+            error={errors.totalTickets}
+            hint={
+              noLimit
+                ? 'Sell as many as people buy. The winner is picked when time runs out.'
+                : 'The winner is picked as soon as they’re all sold.'
+            }
+          >
+            <View style={s.wrap}>
+              <Chip
+                small
+                label="Set a number"
+                selected={!noLimit}
+                onPress={() => setNoLimit(false)}
+                testID="limit-number"
+              />
+              <Chip
+                small
+                icon={Timer}
+                label="No limit, time only"
+                selected={noLimit}
+                onPress={() => {
+                  setNoLimit(true);
+                  if (TIMERS.find((t) => t.id === timerId)?.timer?.kind !== 'fixed')
+                    setTimerId('f300');
+                }}
+                testID="limit-none"
+              />
+            </View>
+            {noLimit ? null : (
+              <>
                 <View style={[s.inputRow, errors.totalTickets && s.inputError]}>
                   <TextInput
                     value={tickets}
@@ -580,21 +616,22 @@ function CreateForm() {
                     style={s.inputFlex}
                     accessibilityLabel="Number of tickets"
                   />
+                  <Txt tone="muted">tickets</Txt>
                 </View>
-              </Field>
-            </View>
-          </View>
-          <View style={s.wrap}>
-            {TICKET_PRESETS.map((n) => (
-              <Chip
-                key={n}
-                small
-                label={`${n} tickets`}
-                selected={ticketCount === n}
-                onPress={() => setTickets(String(n))}
-              />
-            ))}
-          </View>
+                <View style={s.wrap}>
+                  {TICKET_PRESETS.map((n) => (
+                    <Chip
+                      key={n}
+                      small
+                      label={`${n}`}
+                      selected={ticketCount === n}
+                      onPress={() => setTickets(String(n))}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
+          </Field>
 
           {mode === 'show' ? (
             <Field
@@ -608,7 +645,7 @@ function CreateForm() {
               }
             >
               <View style={s.wrap}>
-                {TIMERS.map((t) => (
+                {timers.map((t) => (
                   <Chip
                     key={t.id}
                     small
@@ -638,7 +675,7 @@ function CreateForm() {
 
           <View style={s.earnings} accessibilityLabel="Earnings preview">
             <Txt variant="label" tone="muted">
-              IF IT SELLS OUT
+              {noLimit ? 'IF 200 TICKETS SELL' : 'IF IT SELLS OUT'}
             </Txt>
             <View style={s.line}>
               <Txt tone="muted">Total raised</Txt>
@@ -655,24 +692,27 @@ function CreateForm() {
             </View>
             <Txt variant="caption" tone="muted">
               Buyers pay {formatMoney(allInPrice(priceCents || 100), { forceDecimals: true })} per
-              ticket incl. fees. Up to {maxTicketsPerPerson(priceCents || 100, ticketCount || 10)}{' '}
+              ticket incl. fees. Up to{' '}
+              {maxTicketsPerPerson(priceCents || 100, noLimit ? 100_000 : ticketCount || 10)}{' '}
               tickets per person. Paid out once the winner confirms delivery.
             </Txt>
           </View>
 
-          <Tap
-            accessibilityLabel={more ? 'Hide more options' : 'Show more options'}
-            onPress={() => setMore((m) => !m)}
-            style={s.moreBtn}
-          >
-            <Txt variant="bodyStrong">More options</Txt>
-            {more ? (
-              <ChevronUp size={18} color={c.text} />
-            ) : (
-              <ChevronDown size={18} color={c.text} />
-            )}
-          </Tap>
-          {more ? (
+          {noLimit ? null : (
+            <Tap
+              accessibilityLabel={more ? 'Hide more options' : 'Show more options'}
+              onPress={() => setMore((m) => !m)}
+              style={s.moreBtn}
+            >
+              <Txt variant="bodyStrong">More options</Txt>
+              {more ? (
+                <ChevronUp size={18} color={c.text} />
+              ) : (
+                <ChevronDown size={18} color={c.text} />
+              )}
+            </Tap>
+          )}
+          {more && !noLimit ? (
             <Animated.View entering={FadeInDown.duration(200)} style={{ gap: space(2) }}>
               <Field
                 label="Minimum to run"

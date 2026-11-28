@@ -60,7 +60,12 @@ try {
       await shot(page, `01-welcome${t}`);
       await page.getByTestId('onboarding-start').click();
       await wait(700);
-      await page.getByTestId('birthdate').fill('12/05/1996');
+      await page.getByTestId('birthdate-day').click();
+      await page.getByTestId('birthdate-day-12').click();
+      await page.getByTestId('birthdate-month').click();
+      await page.getByTestId('birthdate-month-4').click();
+      await page.getByTestId('birthdate-year').click();
+      await page.getByTestId('birthdate-year-1996').click();
       await page.getByTestId('age-agree').click();
       await wait(300);
       await shot(page, `02-age${t}`);

@@ -82,6 +82,13 @@ export function ticketRanges(draw: Draw, buyer: string): string[] {
     .map((h) => (h.count === 1 ? `#${h.first}` : `#${h.first}–${h.first + h.count - 1}`));
 }
 
+export const OPEN_CAPACITY = 100_000;
+
+/** How many tickets the crowd thinks about when buying: the cap, or a typical size if there is none. */
+export function demandSize(draw: Pick<Draw, 'totalTickets' | 'openEnded'>): number {
+  return draw.openEnded ? 200 : draw.totalTickets;
+}
+
 export function capFor(draw: Pick<Draw, 'ticketPrice' | 'totalTickets'>): number {
   return maxTicketsPerPerson(draw.ticketPrice, draw.totalTickets);
 }
@@ -245,6 +252,7 @@ export type NewItem = {
   images: ImageRef[];
   ticketPrice: Cents;
   totalTickets: number;
+  openEnded?: boolean;
 };
 
 type DrawSpec = NewItem & {
@@ -274,7 +282,8 @@ function buildDraw(spec: DrawSpec, now: number, newSeed: SeedFn): Draw {
       images: spec.images,
     },
     ticketPrice: spec.ticketPrice,
-    totalTickets: spec.totalTickets,
+    totalTickets: spec.openEnded ? OPEN_CAPACITY : spec.totalTickets,
+    ...(spec.openEnded ? { openEnded: true } : {}),
     ticketsSold: 0,
     minTickets: spec.minTickets,
     ifNotSoldOut: spec.ifNotSoldOut,
@@ -301,6 +310,7 @@ function itemFromTemplate(t: ItemTemplate): NewItem {
     images: [t.photo ? { kind: 'photo', photo: t.photo } : { kind: 'art', art: t.art }],
     ticketPrice: t.ticketPrice,
     totalTickets: t.totalTickets,
+    openEnded: t.openEnded,
   };
 }
 
@@ -314,7 +324,7 @@ function prefill(
 ) {
   let d = draw;
   let l = ledger;
-  const target = Math.floor(d.totalTickets * fraction);
+  const target = Math.floor(demandSize(d) * fraction);
   let guard = 0;
   while (d.ticketsSold < target && guard++ < 2000) {
     const r = crowdPurchase(d, creator, l, now - rng.int(1, 600) * SECOND, rng);
@@ -385,9 +395,11 @@ function makeShow(
         status: live && i === 0 ? 'live' : 'queued',
         minTickets: null,
         ifNotSoldOut: 'run',
-        timer: rng.chance(0.5)
-          ? { kind: 'quiet', seconds: 60 }
-          : { kind: 'fixed', seconds: rng.pick([180, 300, 420]) },
+        timer: t.openEnded
+          ? { kind: 'fixed', seconds: rng.pick([180, 300]) }
+          : rng.chance(0.5)
+            ? { kind: 'quiet', seconds: 60 }
+            : { kind: 'fixed', seconds: rng.pick([180, 300, 420]) },
         startsAt: live && i === 0 ? now : startsAt,
         endsAt: (live && i === 0 ? now : startsAt) + rng.int(12, 20) * MINUTE,
         heat: 0.9 + rng.next() * 0.7,
@@ -692,9 +704,8 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
 
     if (draw.status === 'live') {
       const remaining = draw.totalTickets - draw.ticketsSold;
-      const base = draw.showId
-        ? Math.max(0.8, draw.totalTickets / 150)
-        : Math.max(0.15, draw.totalTickets / 900);
+      const size = demandSize(draw);
+      const base = draw.showId ? Math.max(0.8, size / 150) : Math.max(0.15, size / 900);
       const perSecond = base * draw.heat * (focused ? 1.4 : 1);
       let left = (perSecond * dtSec) / 2.6;
       let purchases = 0;
@@ -1048,6 +1059,14 @@ export function validateDraw(
     return { field: 'value', message: 'Add what the item is worth.' };
   if (!input.ticketPrice || input.ticketPrice < 100)
     return { field: 'ticketPrice', message: 'Set a ticket price of at least 1.' };
+  if (input.openEnded) {
+    if (input.timer && input.timer.kind !== 'fixed')
+      return {
+        field: 'timer',
+        message: 'With no ticket limit, pick a time limit so the draw knows when to end.',
+      };
+    return null;
+  }
   if (!input.totalTickets || input.totalTickets < 10)
     return { field: 'totalTickets', message: 'Offer at least 10 tickets.' };
   if (input.totalTickets > 5000)

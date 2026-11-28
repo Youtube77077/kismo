@@ -4,19 +4,22 @@ import {
   BadgeCheck,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
   CircleHelp,
+  MonitorPlay,
+  MoreHorizontal,
   Send,
   Share2,
   ShieldCheck,
   Star,
   Store,
+  Ticket,
   Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react-native';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Keyboard,
   LayoutAnimation,
   Platform,
@@ -35,7 +38,7 @@ import { haptics } from '@/lib/haptics';
 import { useAppActive } from '@/lib/useAppActive';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws, useUser } from '@/services';
-import { currentDrawOf, nextItemOf, nextItemStartsAt, ticketRanges, ticketsOf } from '@/sim/engine';
+import { currentDrawOf, holderOf, ticketRanges, ticketsOf } from '@/sim/engine';
 import { ME, type ChatMessage, type Draw, type Show } from '@/sim/types';
 import { useApp } from '@/store';
 import { fixed, fonts, makeStyles, radius, space, ThemeScope, useTheme } from '@/theme';
@@ -43,10 +46,10 @@ import { economics } from '@config/economics';
 
 import { Avatar } from './Avatar';
 import { BuyButton } from './BuyButton';
-import { Countdown } from './Countdown';
 import { ItemImage } from './ItemImage';
 import { LiveBadge } from './LiveBadge';
 import { Money } from './Money';
+import { PickTicker } from './PickTicker';
 import { ProgressBar } from './ProgressBar';
 import { SaleTimer } from './SaleTimer';
 import { Sheet } from './Sheet';
@@ -195,7 +198,8 @@ function ItemsSheet({
                   {d.item.title}
                 </Txt>
                 <Txt variant="caption" tone="muted" numberOfLines={1}>
-                  {formatMoney(d.ticketPrice)} · {d.totalTickets} tickets · worth{' '}
+                  {formatMoney(d.ticketPrice)} ·{' '}
+                  {d.openEnded ? 'no ticket limit' : `${d.totalTickets} tickets`} · worth{' '}
                   {formatMoney(d.item.value)}
                 </Txt>
                 <Txt variant="caption" tone={d.status === 'live' ? 'pink' : 'muted'}>
@@ -294,7 +298,7 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
   const active = visible && appActive;
   const [hd, setHd] = useState(economics.video.defaultQuality !== '480p');
   const s = useStyles();
-  const { draws, creators, chat } = useDraws();
+  const { draws, creators, chat, now } = useDraws();
   const speed = useApp((st) => st.world.speed);
   const creator = creators[show.creatorId];
   const draw = currentDrawOf(show, draws);
@@ -304,7 +308,10 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
   const [help, setHelp] = useState(false);
   const chatRef = useRef<ScrollViewInstance>(null);
   const roomRef = useRef<ViewInstance>(null);
+  const { c } = useTheme();
   const [muted, setMuted] = useState(false);
+  const [more, setMore] = useState(false);
+  const [numbers, setNumbers] = useState(false);
   const user = useUser();
   const following = user.follows.includes(`creator:${show.creatorId}`);
   const keyboard = useKeyboardOverlap(visible, roomRef);
@@ -340,7 +347,7 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
   }, [status, active]);
 
   const messages = useMemo(
-    () => (chat[show.id] ?? []).filter((m) => m.kind !== 'purchase').slice(-8),
+    () => (chat[show.id] ?? []).filter((m) => m.kind !== 'purchase').slice(-3),
     [chat, show.id],
   );
 
@@ -357,13 +364,18 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
   const iWon = revealed && draw.winner === ME;
   const myTickets = ticketsOf(draw, ME);
   const myNumbers = ticketRanges(draw, ME);
-  const next = nextItemOf(show, draws);
-  const nextAt = nextItemStartsAt(show, draws, speed);
+  const myList = draw.holders
+    .filter((h) => h.buyer === ME)
+    .flatMap((h) => Array.from({ length: h.count }, (_, i) => h.first + i));
   const odds =
     myTickets && draw.ticketsSold ? Math.max(1, Math.round(draw.ticketsSold / myTickets)) : 0;
   const crossCurrency = (creator?.currency ?? 'EUR') !== user.currency;
   const price = formatMoney(services.wallet.quote(draw.ticketPrice, 1, { crossCurrency }).total);
   const left = draw.totalTickets - draw.ticketsSold;
+  const pickMs =
+    draw.status === 'drawing'
+      ? Math.max(1500, ((draw.phaseEndsAt ?? now) - now) / Math.max(1, speed))
+      : 0;
 
   const share = async () => {
     try {
@@ -475,14 +487,26 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
           exiting={FadeOut.duration(150)}
           style={[s.overlay, { top: topInset + 140 }]}
         >
-          <ActivityIndicator color={fixed.white} />
-          <Txt variant="heading" color={fixed.white} align="center">
-            {draw.status === 'closing' ? 'Sales closed' : 'Picking a winning ticket…'}
+          <Txt variant="label" color="rgba(255,255,255,0.75)">
+            {draw.status === 'closing' ? 'SALES CLOSED' : 'PICKING A WINNER'}
           </Txt>
-          <Txt variant="caption" color="rgba(255,255,255,0.75)" align="center">
-            {draw.status === 'closing'
-              ? 'The winner is picked in a few seconds.'
-              : `One of ${draw.ticketsSold} tickets is picked at random.`}
+          {draw.status === 'drawing' && draw.winningTicket ? (
+            <PickTicker
+              total={draw.ticketsSold}
+              winner={draw.winningTicket}
+              durationMs={pickMs}
+              seed={draw.id}
+              holderOf={(t) => holderOf(draw, t)}
+            />
+          ) : (
+            <Txt variant="heading" color={fixed.white} align="center">
+              {draw.ticketsSold} tickets in the draw
+            </Txt>
+          )}
+          <Txt variant="caption" color="rgba(255,255,255,0.7)" align="center">
+            {myTickets
+              ? `You have ${myTickets} ${myTickets === 1 ? 'ticket' : 'tickets'} in this draw`
+              : 'One ticket is picked at random'}
           </Txt>
         </Animated.View>
       ) : null}
@@ -548,40 +572,6 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
           )}
           {typing ? null : (
             <View style={s.rail}>
-              <Tap
-                accessibilityLabel={muted ? 'Turn sound on' : 'Mute'}
-                onPress={() => setMuted((v) => !v)}
-                style={s.railBtn}
-                haptic="tap"
-                testID="mute"
-              >
-                {muted ? (
-                  <VolumeX size={26} color={fixed.white} />
-                ) : (
-                  <Volume2 size={26} color={fixed.white} />
-                )}
-                <Txt variant="caption" color={fixed.white} style={s.railLabel}>
-                  {muted ? 'Muted' : 'Mute'}
-                </Txt>
-              </Tap>
-              <Tap
-                accessibilityLabel={
-                  hd ? 'Video in HD. Tap for data saver' : 'Video in 480p. Tap for HD'
-                }
-                onPress={() => setHd((v) => !v)}
-                style={s.railBtn}
-                haptic="tap"
-                testID="video-quality"
-              >
-                <View style={s.qualityIcon}>
-                  <Txt variant="label" color={fixed.white}>
-                    {hd ? 'HD' : 'SD'}
-                  </Txt>
-                </View>
-                <Txt variant="caption" color={fixed.white} style={s.railLabel}>
-                  {hd ? 'HD' : '480p'}
-                </Txt>
-              </Tap>
               <Tap accessibilityLabel="Share show" onPress={share} style={s.railBtn} haptic="tap">
                 <Share2 size={24} color={fixed.white} />
                 <Txt variant="caption" color={fixed.white} style={s.railLabel}>
@@ -607,6 +597,18 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
                   Items
                 </Txt>
               </Tap>
+              <Tap
+                accessibilityLabel="More options"
+                onPress={() => setMore(true)}
+                style={s.railBtn}
+                haptic="tap"
+                testID="more"
+              >
+                <MoreHorizontal size={26} color={fixed.white} />
+                <Txt variant="caption" color={fixed.white} style={s.railLabel}>
+                  More
+                </Txt>
+              </Tap>
             </View>
           )}
         </View>
@@ -626,37 +628,30 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
                 Worth {formatMoney(draw.item.value)}
               </Txt>
             </View>
-            <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={4} />
+            {draw.openEnded ? null : (
+              <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={4} />
+            )}
             {myTickets ? (
-              <Txt
-                variant="caption"
-                color={fixed.lime}
-                numberOfLines={1}
-                style={s.shadow}
+              <Tap
+                accessibilityLabel={`You have ${myTickets} tickets. See your ticket numbers`}
+                onPress={() => setNumbers(true)}
+                style={s.mine}
                 testID="my-tickets"
               >
-                Your tickets: {myNumbers.join(', ')} · 1 in {odds}
-              </Txt>
-            ) : null}
-            {next ? (
-              <Tap
-                accessibilityLabel={`Up next: ${next.item.title}. See all items`}
-                onPress={() => setItems(true)}
-                style={{ alignSelf: 'flex-start' }}
-                testID="up-next"
-              >
+                <Ticket size={15} color={fixed.lime} strokeWidth={2.4} />
                 <Txt
                   variant="caption"
-                  color="rgba(255,255,255,0.75)"
+                  color={fixed.white}
+                  style={{ flexShrink: 1 }}
                   numberOfLines={1}
-                  style={s.shadow}
                 >
-                  Next: {next.item.title}
-                  {nextAt != null ? ' · ' : ''}
-                  {nextAt != null ? (
-                    <Countdown to={nextAt} variant="caption" color="rgba(255,255,255,0.75)" />
-                  ) : null}
+                  You have{' '}
+                  <Txt variant="caption" color={fixed.white} style={{ fontFamily: fonts.bold }}>
+                    {myTickets} {myTickets === 1 ? 'ticket' : 'tickets'}
+                  </Txt>{' '}
+                  · 1 in {odds} chance right now
                 </Txt>
+                <ChevronRight size={16} color="rgba(255,255,255,0.7)" />
               </Tap>
             ) : null}
           </View>
@@ -682,20 +677,24 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
           ) : (
             <View
               style={s.stats}
-              accessibilityLabel={`${left} of ${draw.totalTickets} tickets left`}
+              accessibilityLabel={
+                draw.openEnded
+                  ? `${draw.ticketsSold} tickets sold`
+                  : `${left} of ${draw.totalTickets} tickets left`
+              }
             >
               <Txt
                 variant="heading"
                 color={fixed.white}
                 style={[{ fontVariant: ['tabular-nums'] }, s.shadow]}
               >
-                {draw.ticketsSold}/{draw.totalTickets}
+                {draw.openEnded ? draw.ticketsSold : `${draw.ticketsSold}/${draw.totalTickets}`}
               </Txt>
               {draw.timer && draw.status === 'live' ? (
                 <SaleTimer draw={draw} onMedia />
               ) : (
                 <Txt variant="caption" color="rgba(255,255,255,0.8)" style={s.shadow}>
-                  {draw.status === 'live' ? `${left} left` : 'sold'}
+                  {draw.status !== 'live' ? 'sold' : draw.openEnded ? 'sold' : `${left} left`}
                 </Txt>
               )}
             </View>
@@ -731,6 +730,68 @@ function Room({ show, active: visible, height, bottomInset, topInset, onClose }:
       </View>
 
       {showGuide ? <Guide price={price} onClose={closeGuide} /> : null}
+      <Sheet visible={numbers} onClose={() => setNumbers(false)} label="Your ticket numbers">
+        <View style={{ gap: space(1.5) }}>
+          <Txt variant="heading">Your tickets</Txt>
+          <Txt variant="caption" tone="muted">
+            {myTickets} {myTickets === 1 ? 'ticket' : 'tickets'} of {draw.ticketsSold} sold so far ·
+            1 in {odds} chance right now
+          </Txt>
+          <ScrollView style={{ maxHeight: 320 }} contentContainerStyle={s.numberGrid}>
+            {myList.map((n) => (
+              <View key={n} style={s.numberChip}>
+                <Txt variant="bodyStrong">#{n}</Txt>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      </Sheet>
+      <Sheet visible={more} onClose={() => setMore(false)} label="More options">
+        <View style={{ gap: space(1) }}>
+          <Tap
+            accessibilityLabel={muted ? 'Turn sound on' : 'Mute sound'}
+            onPress={() => setMuted((v) => !v)}
+            style={s.moreRow}
+            testID="mute"
+          >
+            {muted ? <VolumeX size={22} color={c.text} /> : <Volume2 size={22} color={c.text} />}
+            <Txt variant="bodyStrong" style={{ flex: 1 }}>
+              Sound
+            </Txt>
+            <Txt tone="muted">{muted ? 'Off' : 'On'}</Txt>
+          </Tap>
+          <Tap
+            accessibilityLabel={
+              hd ? 'Video in HD. Switch to data saver' : 'Video in 480p. Switch to HD'
+            }
+            onPress={() => setHd((v) => !v)}
+            style={s.moreRow}
+            testID="video-quality"
+          >
+            <MonitorPlay size={22} color={c.text} />
+            <Txt variant="bodyStrong" style={{ flex: 1 }}>
+              Video quality
+            </Txt>
+            <Txt tone="muted">{hd ? 'HD' : '480p (saves data)'}</Txt>
+          </Tap>
+          {!isHost ? (
+            <Tap
+              accessibilityLabel="How it works"
+              onPress={() => {
+                setMore(false);
+                setHelp(true);
+              }}
+              style={s.moreRow}
+              testID="how-it-works"
+            >
+              <CircleHelp size={22} color={c.text} />
+              <Txt variant="bodyStrong" style={{ flex: 1 }}>
+                How it works
+              </Txt>
+            </Tap>
+          ) : null}
+        </View>
+      </Sheet>
       <ItemsSheet
         show={show}
         draws={draws}
@@ -753,7 +814,7 @@ export function LiveRoom(props: Props) {
   );
 }
 
-const useStyles = makeStyles(() => ({
+const useStyles = makeStyles((c) => ({
   room: { width: '100%', backgroundColor: fixed.black, overflow: 'hidden' },
   gradTop: { position: 'absolute', top: 0, left: 0, right: 0 },
   gradBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '62%' },
@@ -808,7 +869,7 @@ const useStyles = makeStyles(() => ({
   },
   middle: { flexDirection: 'row', alignItems: 'flex-end', gap: space(1) },
   chatWrap: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0 },
-  chat: { maxHeight: 220 },
+  chat: { maxHeight: 170 },
   chatLine: { flexDirection: 'row', alignItems: 'flex-start', gap: space(1) },
   chatTextRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   shadow: {
@@ -913,6 +974,36 @@ const useStyles = makeStyles(() => ({
     fontSize: 40,
     lineHeight: 48,
     fontVariant: ['tabular-nums'],
+  },
+  mine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+    borderRadius: radius.pill,
+    paddingHorizontal: space(1.25),
+    height: 32,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  numberGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space(1), paddingBottom: space(2) },
+  numberChip: {
+    minWidth: 64,
+    height: 40,
+    borderRadius: radius.md,
+    paddingHorizontal: space(1),
+    backgroundColor: c.surfaceHigh,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  moreRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    height: 56,
+    paddingHorizontal: space(1.5),
+    borderRadius: radius.md,
+    backgroundColor: c.surface,
   },
   verifyLink: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   sheetHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

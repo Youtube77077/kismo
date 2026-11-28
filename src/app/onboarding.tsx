@@ -24,14 +24,14 @@ import { CountryPicker } from '@/components/CountryPicker';
 import { ItemArt } from '@/components/ItemArt';
 import { Logo } from '@/components/Logo';
 import { ProgressBar } from '@/components/ProgressBar';
+import { BirthdayPicker } from '@/components/BirthdayPicker';
 import { Tap } from '@/components/Tap';
-import { TextField } from '@/components/TextField';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categories, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { deviceCountry, locateCountry } from '@/lib/location';
-import { checkBirthdate, formatBirthdateInput } from '@/lib/validate';
+import { checkBirthdate } from '@/lib/validate';
 import { services } from '@/services';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 import { currencyNames, type Country } from '@config/currencies';
@@ -39,13 +39,17 @@ import { currencyNames, type Country } from '@config/currencies';
 type Step = 'welcome' | 'age' | 'place' | 'interests';
 const order: Step[] = ['welcome', 'age', 'place', 'interests'];
 
+function toDdMmYyyy(d: Date) {
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
+
 function birthError(v: string): string | null {
-  if (!v) return 'Please add your birthdate.';
+  if (!v) return 'Pick your birthday first.';
   const r = checkBirthdate(v);
   if (r.ok) return null;
   return r.reason === 'under18'
-    ? 'Invalid. You need to be 18 or older to join.'
-    : 'Invalid date. Use DD/MM/YYYY.';
+    ? 'Sorry, you need to be 18 or older to join.'
+    : 'That date doesn’t look right.';
 }
 
 export default function Onboarding() {
@@ -56,6 +60,7 @@ export default function Onboarding() {
   const [step, setStep] = useState<Step>('welcome');
   const [agree, setAgree] = useState(false);
   const [birth, setBirth] = useState('');
+  const [birthDate, setBirthDate] = useState<Date | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [country, setCountry] = useState<Country>(() => deviceCountry());
   const [located, setLocated] = useState<'idle' | 'busy' | 'gps' | 'failed'>('idle');
@@ -139,9 +144,7 @@ export default function Onboarding() {
           {(['sneaker-high', 'watch-chrono', 'vinyl'] as const).map((a, i) => (
             <Animated.View
               key={a}
-              entering={FadeInDown.delay(100 + i * 90)
-                .springify()
-                .damping(14)}
+              entering={FadeInDown.delay(100 + i * 90).duration(320)}
               style={[
                 s.tile,
                 {
@@ -204,18 +207,29 @@ export default function Onboarding() {
                 <Txt variant="title">Nice to meet you!</Txt>
                 <Txt tone="muted">Kismo is for grown-ups, so we just need to check one thing.</Txt>
               </View>
-              <TextField
-                label="Your birthdate"
-                value={birth}
-                onChangeText={(v) => setBirth(formatBirthdateInput(v))}
-                validate={birthError}
-                showErrors={showErrors}
-                placeholder="DD/MM/YYYY"
-                keyboardType="number-pad"
-                autoComplete="birthdate-full"
-                maxLength={10}
-                testID="birthdate"
-              />
+              <View style={{ gap: 8 }}>
+                <Txt variant="label" tone="muted">
+                  YOUR BIRTHDAY
+                </Txt>
+                <BirthdayPicker
+                  value={birthDate}
+                  onChange={(d) => {
+                    setBirthDate(d);
+                    setBirth(toDdMmYyyy(d));
+                    setHint(null);
+                  }}
+                  testID="birthdate"
+                />
+                {birth && birthError(birth) ? (
+                  <Txt variant="caption" tone="pink" accessibilityRole="alert">
+                    {birthError(birth)}
+                  </Txt>
+                ) : showErrors && !birth ? (
+                  <Txt variant="caption" tone="pink" accessibilityRole="alert">
+                    Pick your birthday first.
+                  </Txt>
+                ) : null}
+              </View>
               <Animated.View style={shakeStyle}>
                 <Tap
                   accessibilityRole="checkbox"

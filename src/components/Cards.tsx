@@ -136,7 +136,7 @@ export const ListingTile = memo(function ListingTile({
   const finished = draw.status === 'complete' || draw.status === 'refunded';
   return (
     <Tap
-      accessibilityLabel={`${draw.item.title}, ${draw.ticketsSold} of ${draw.totalTickets} sold. Open`}
+      accessibilityLabel={`${draw.item.title}, ${draw.ticketsSold}${draw.openEnded ? '' : ` of ${draw.totalTickets}`} sold. Open`}
       onPress={() => router.push(`/draw/${draw.id}`)}
       scaleTo={0.97}
       style={{ width, gap: 6 }}
@@ -157,15 +157,19 @@ export const ListingTile = memo(function ListingTile({
       >
         <Money cents={allInPrice(draw.ticketPrice)} variant="subheading" />
         <Txt variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>
-          {draw.ticketsSold}/{draw.totalTickets}
+          {draw.openEnded ? `${draw.ticketsSold} sold` : `${draw.ticketsSold}/${draw.totalTickets}`}
         </Txt>
       </View>
-      <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={6} />
+      {draw.openEnded ? null : (
+        <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={6} />
+      )}
       {finished ? (
         <Txt variant="caption" tone="muted">
           {draw.status === 'refunded' ? 'Refunded' : `Ticket #${draw.winningTicket} won`}
         </Txt>
-      ) : draw.status === 'live' && left <= Math.max(3, draw.totalTickets * 0.12) ? (
+      ) : draw.status === 'live' &&
+        !draw.openEnded &&
+        left <= Math.max(3, draw.totalTickets * 0.12) ? (
         <Txt variant="caption" tone="pink">
           Only {left} left
         </Txt>

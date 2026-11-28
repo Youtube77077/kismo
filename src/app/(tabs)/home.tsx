@@ -17,7 +17,7 @@ import { Txt } from '@/components/Txt';
 import { categories, categoryLabel, subLabel, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
 import { useDraws, useUser, useWallet } from '@/services';
-import { currentDrawOf, nextItemOf } from '@/sim/engine';
+import { currentDrawOf, demandSize, nextItemOf } from '@/sim/engine';
 import type { Draw, Show } from '@/sim/types';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
@@ -119,7 +119,7 @@ export default function HomeScreen() {
         .sort((a, b) => a.startsAt - b.startsAt),
       ending: [...listings].sort((a, b) => a.endsAt - b.endsAt).slice(0, 8),
       forYou: [...listings].sort(
-        (a, b) => b.ticketsSold / b.totalTickets - a.ticketsSold / a.totalTickets,
+        (a, b) => b.ticketsSold / demandSize(b) - a.ticketsSold / demandSize(a),
       ),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

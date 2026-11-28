@@ -32,10 +32,30 @@ xcrun simctl ui "$DEVICE_ID" appearance dark || true
 xcrun simctl status_bar "$DEVICE_ID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
 xcrun simctl install "$DEVICE_ID" "$APP_PATH"
 
+dump_logs() {
+  echo "----- app log (last 2 min) -----"
+  xcrun simctl spawn "$DEVICE_ID" log show --last 2m --style compact \
+    --predicate 'process == "Kismo"' 2>/dev/null |
+    grep -iE "fatal|exception|error|terminat|abort" | tail -n 60 || true
+  echo "----- crash reports -----"
+  find ~/Library/Logs/DiagnosticReports -name 'Kismo*' -mmin -15 2>/dev/null |
+    while read -r f; do echo "== $f"; head -n 150 "$f"; done || true
+}
+
+check_alive() {
+  if ! xcrun simctl spawn "$DEVICE_ID" launchctl list 2>/dev/null | grep -q "$BUNDLE_ID"; then
+    echo "::warning::App stopped while showing $1"
+    dump_logs
+    xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID" || true
+    sleep 8
+  fi
+}
+
 shot() {
   sleep "${2:-6}"
   xcrun simctl io "$DEVICE_ID" screenshot "$OUT_DIR/$1.png"
   echo "saved $1"
+  check_alive "$1"
 }
 
 open_url() {

@@ -67,13 +67,13 @@ export function Confetti({ count = 70, burstKey }: { count?: number; burstKey: s
     const rng = createRng(seed);
     return Array.from({ length: count }, (_, i) => ({
       x: rng.next() * width,
-      delay: rng.next() * 500,
-      drift: 10 + rng.next() * 30,
-      spin: (rng.next() - 0.5) * 900,
+      delay: rng.next() * 200,
+      drift: 6 + rng.next() * 12,
+      spin: (rng.next() - 0.5) * 360,
       size: 7 + rng.next() * 8,
       color: PALETTE[i % PALETTE.length]!,
       round: rng.next() < 0.3,
-      duration: 1800 + rng.next() * 1400,
+      duration: 1100 + rng.next() * 500,
     }));
   }, [burstKey, count, width]);
   if (reduce) return null;

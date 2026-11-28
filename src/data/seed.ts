@@ -417,7 +417,10 @@ export type ItemTemplate = {
   ticketPrice: number;
   totalTickets: number;
   photo?: PhotoKey;
+  openEnded?: boolean;
 };
+
+const timeOnly = (template: ItemTemplate): ItemTemplate => ({ ...template, openEnded: true });
 
 const withPhoto = (template: ItemTemplate, photo: PhotoKey): ItemTemplate => ({
   ...template,
@@ -475,19 +478,21 @@ export const itemTemplates: ItemTemplate[] = [
     ),
     'sneaker-black-pink',
   ),
-  withPhoto(
-    t(
-      'theo',
-      'Two-tone Datejust, jubilee dial',
-      'Steel and gold, 36mm, box included',
-      'luxury',
-      'luxury-watches',
-      'watch-dress',
-      6500,
-      25,
-      300,
+  timeOnly(
+    withPhoto(
+      t(
+        'theo',
+        'Two-tone Datejust, jubilee dial',
+        'Steel and gold, 36mm, box included',
+        'luxury',
+        'luxury-watches',
+        'watch-dress',
+        6500,
+        25,
+        300,
+      ),
+      'watch-two-tone',
     ),
-    'watch-two-tone',
   ),
   withPhoto(
     t(
@@ -503,19 +508,21 @@ export const itemTemplates: ItemTemplate[] = [
     ),
     'card-graded-red',
   ),
-  withPhoto(
-    t(
-      'sofia',
-      'Grey heavyweight hoodie',
-      'Heather grey, size L, barely worn',
-      'clothing',
-      'hoodies',
-      'hoodie',
-      90,
-      1,
-      110,
+  timeOnly(
+    withPhoto(
+      t(
+        'sofia',
+        'Grey heavyweight hoodie',
+        'Heather grey, size L, barely worn',
+        'clothing',
+        'hoodies',
+        'hoodie',
+        90,
+        1,
+        110,
+      ),
+      'hoodie-grey',
     ),
-    'hoodie-grey',
   ),
   withPhoto(
     t(

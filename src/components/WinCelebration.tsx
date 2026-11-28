@@ -2,7 +2,7 @@ import * as Sharing from 'expo-sharing';
 import { Share2, X } from 'lucide-react-native';
 import { useRef, useState } from 'react';
 import { Modal, Platform, Share, StyleSheet, View, type ViewInstance } from 'react-native';
-import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 
 import { haptics } from '@/lib/haptics';
@@ -85,7 +85,7 @@ function WinCard({ draw, spent, onClose }: { draw: Draw; spent: number; onClose:
   return (
     <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.backdrop}>
-        <Animated.View entering={ZoomIn.springify().damping(16).stiffness(180)} style={styles.wrap}>
+        <Animated.View entering={FadeIn.duration(220)} style={styles.wrap}>
           <View ref={card} collapsable={false} style={styles.card}>
             <ItemImage image={draw.item.images[0]} style={styles.photo} label={draw.item.title} />
             <View style={styles.body}>
@@ -123,7 +123,7 @@ function WinCard({ draw, spent, onClose }: { draw: Draw; spent: number; onClose:
             <X size={22} color={fixed.white} />
           </Tap>
         </Animated.View>
-        <Confetti burstKey={`win-${draw.id}`} count={60} />
+        <Confetti burstKey={`win-${draw.id}`} count={36} />
       </View>
     </Modal>
   );

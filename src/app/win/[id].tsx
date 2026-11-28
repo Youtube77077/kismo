@@ -2,11 +2,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { PackageCheck, Share2, ShieldCheck, Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, Share, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { Confetti } from '@/components/Confetti';
 import { DeliveryTimeline, StagePill } from '@/components/DeliveryTimeline';
 import { ItemImage } from '@/components/ItemImage';
 import { Logo } from '@/components/Logo';
@@ -30,7 +29,6 @@ export default function WinScreen() {
   const draw = id ? draws[id] : undefined;
   const [busy, setBusy] = useState(false);
   const [rating, setRating] = useState(0);
-  const [party, setParty] = useState(0);
 
   if (!draw || draw.winner !== ME || !draw.delivery) {
     return (
@@ -55,7 +53,6 @@ export default function WinScreen() {
     await services.draws.confirmDelivery(draw.id);
     setBusy(false);
     haptics.success();
-    setParty((p) => p + 1);
     toast('Thanks! The seller has been paid', {
       body: `${creator?.name ?? 'The seller'} got their coins.`,
     });
@@ -78,7 +75,7 @@ export default function WinScreen() {
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >
         <Animated.View
-          entering={ZoomIn.springify().damping(16)}
+          entering={FadeIn.duration(220)}
           style={styles.shareCard}
           accessibilityLabel="Win card"
         >
@@ -170,7 +167,6 @@ export default function WinScreen() {
           </Txt>
         </Tap>
       </ScrollView>
-      {party > 0 ? <Confetti burstKey={`paid-${party}`} count={60} /> : null}
     </Screen>
   );
 }

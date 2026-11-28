@@ -19,12 +19,10 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withTiming,
-  ZoomIn,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
-import { Confetti } from '@/components/Confetti';
 import { Money } from '@/components/Money';
 import { Screen, TopBar } from '@/components/Screen';
 import { Tap } from '@/components/Tap';
@@ -129,7 +127,7 @@ export default function CashOut() {
       <Screen>
         <TopBar title="Cash out" fallback="/profile" />
         <View style={s.center}>
-          <Animated.View entering={ZoomIn.springify().damping(12)} style={s.bigIcon}>
+          <Animated.View entering={FadeIn.duration(220)} style={s.bigIcon}>
             <Check size={44} color={fixed.black} strokeWidth={3} />
           </Animated.View>
           <Txt variant="title" align="center">
@@ -140,7 +138,6 @@ export default function CashOut() {
           </Txt>
           <Button label="Done" onPress={() => router.back()} style={{ alignSelf: 'stretch' }} />
         </View>
-        <Confetti burstKey="cashout" count={50} />
       </Screen>
     );
   }

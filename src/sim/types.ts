@@ -100,6 +100,7 @@ export type Draw = {
   item: Item;
   ticketPrice: Cents;
   totalTickets: number;
+  openEnded?: boolean;
   ticketsSold: number;
   minTickets: number | null;
   ifNotSoldOut: 'refund' | 'run';

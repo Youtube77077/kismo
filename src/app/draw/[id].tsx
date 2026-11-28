@@ -128,14 +128,16 @@ export default function ListingPage() {
             <Txt variant="number">
               {draw.ticketsSold}
               <Txt variant="number" tone="muted">
-                /{draw.totalTickets} sold
+                {draw.openEnded ? ' sold' : `/${draw.totalTickets} sold`}
               </Txt>
             </Txt>
             {draw.status === 'live' ? (
               <Countdown to={draw.endsAt} variant="caption" prefix="Ends in" />
             ) : null}
           </View>
-          <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={12} />
+          {draw.openEnded ? null : (
+            <ProgressBar value={draw.ticketsSold / draw.totalTickets} height={12} />
+          )}
           {mine > 0 ? (
             <View style={s.mine}>
               <Ticket size={14} color={c.text} />

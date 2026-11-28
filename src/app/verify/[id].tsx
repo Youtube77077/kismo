@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, Copy, Hourglass, ShieldCheck, X } from 'lucide-react-native';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/Button';
@@ -241,7 +241,7 @@ export default function VerifyScreen() {
 
         {result ? (
           <Animated.View
-            entering={ZoomIn.springify().damping(14)}
+            entering={FadeIn.duration(220)}
             style={[styles.verdict, result.valid ? styles.verdictOk : styles.verdictBad]}
             accessibilityRole="alert"
           >

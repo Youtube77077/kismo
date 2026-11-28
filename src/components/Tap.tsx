@@ -1,10 +1,5 @@
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { haptics } from '@/lib/haptics';
 import { motion } from '@/theme';
@@ -45,7 +40,7 @@ export function Tap({
         onPressIn?.(e);
       }}
       onPressOut={(e) => {
-        scale.set(withSpring(1, motion.spring));
+        scale.set(withTiming(1, { duration: motion.base }));
         dim.set(withTiming(1, { duration: motion.fast }));
         onPressOut?.(e);
       }}
