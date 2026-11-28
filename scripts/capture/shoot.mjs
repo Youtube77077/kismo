@@ -174,6 +174,44 @@ const flows = {
       actions: (p) => scrollBy(p, 700).then(() => wait(600)),
     });
   },
+  async money(browser) {
+    const { ctx, page } = await newPage(browser);
+    await page.goto(`${base}/demo?to=${encodeURIComponent('/home')}`);
+    await wait(2500);
+    await page.getByTestId('draw-card').nth(3).click();
+    await wait(2000);
+    await page.getByTestId('buy-ticket').click();
+    await wait(600);
+    await page.getByLabel('10 tickets').click();
+    await page.getByTestId('confirm-buy').click();
+    await wait(1500);
+    await page.getByTestId('room-close').click();
+    await wait(1200);
+    await page.getByTestId('tab-tickets').click();
+    await wait(1200);
+    await shot(page, '40-tickets-active');
+    await page.getByTestId('tickets-wins').click();
+    await wait(800);
+    await shot(page, '41-tickets-wins');
+    await page.getByLabel(/Open$/).first().click();
+    await wait(1500);
+    await shot(page, '42-win-detail');
+    await scrollBy(page, 600);
+    await wait(600);
+    await shot(page, '43-win-timeline');
+    await page.goBack();
+    await wait(800);
+    await page.getByTestId('tab-wallet').click();
+    await wait(1500);
+    await shot(page, '44-wallet');
+    await page.getByTestId('add-coins').click();
+    await wait(800);
+    await shot(page, '45-wallet-add');
+    await page.getByTestId('confirm-add-coins').click();
+    await wait(1500);
+    await shot(page, '46-wallet-added');
+    await ctx.close();
+  },
   async route(browser, path, name, { delay = 2000, actions } = {}) {
     const { ctx, page } = await newPage(browser);
     await page.goto(`${base}/demo?to=${encodeURIComponent(path)}`);
@@ -189,6 +227,7 @@ try {
   if (!only.length || only.includes('onboarding')) await flows.onboarding(browser);
   if (only.includes('room')) await flows.room(browser);
   if (only.includes('seller')) await flows.seller(browser);
+  if (only.includes('money')) await flows.money(browser);
   const routes = (process.env.ROUTES ?? '').split(',').filter(Boolean);
   for (const r of routes) {
     const [path, name] = r.split('=');

@@ -176,3 +176,22 @@ describe('simulator', () => {
     ).toMatch(/at least 10/);
   });
 });
+
+describe('seeded demo win', () => {
+  it('gives the user one past win paid from their own balance and keeps it fair', () => {
+    const w = createWorld(NOW, createRng(12), seedFn, { winForMe: true });
+    const won = Object.values(w.draws).find((d) => d.winner === 'me');
+    expect(won).toBeDefined();
+    expect(holderOf(won!, won!.winningTicket!)).toBe('me');
+    const v = verifyDraw({
+      serverSeed: won!.serverSeed,
+      seedHash: won!.seedHash,
+      publicInput: won!.publicInput!,
+      ticketCount: won!.ticketsSold,
+      winningTicket: won!.winningTicket!,
+    });
+    expect(v.valid).toBe(true);
+    expect(balanceOf(w.ledger, Accounts.me)).toBeLessThan(0);
+    expect(trialBalance(w.ledger)).toBe(0);
+  });
+});

@@ -478,7 +478,7 @@ export default function Onboarding() {
                 You’re all set{name.trim() ? `, ${name.trim()}` : ''}.
               </Txt>
               <Txt color={colors.muted} align="center">
-                1,000 demo coins are in your wallet.
+                You start with 1,000 demo coins.
               </Txt>
             </Animated.View>
           )}

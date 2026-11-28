@@ -237,7 +237,12 @@ function prefill(draw: Draw, ledger: Entry[], fraction: number, now: number, rng
   return { draw: d, ledger: l };
 }
 
-export function createWorld(now: number, rng: Rng, newSeed: SeedFn): World {
+export function createWorld(
+  now: number,
+  rng: Rng,
+  newSeed: SeedFn,
+  opts: { winForMe?: boolean } = {},
+): World {
   const { ledger: history, dayStats } = seedHistory(now, rng);
   let ledger = history;
   const draws: Record<string, Draw> = {};
@@ -275,14 +280,19 @@ export function createWorld(now: number, rng: Rng, newSeed: SeedFn): World {
     const filled = prefill(made.draw, ledger, 1, now - (i + 1) * 30 * MINUTE, rng);
     ledger = filled.ledger;
     const closedAt = now - (i + 1) * 30 * MINUTE;
-    const finished = finishDraw(
-      { ...filled.draw, status: 'drawing', closedAt },
-      ledger,
-      closedAt + DRAWING_REAL_MS,
-    );
+    let toFinish: Draw = settleWinner({ ...filled.draw, status: 'drawing', closedAt }, closedAt);
+    if (i === 0 && opts.winForMe) {
+      const gift = giveWinToMe(toFinish, ledger);
+      toFinish = gift.draw;
+      ledger = gift.ledger;
+    }
+    const finished = finishDraw(toFinish, ledger, closedAt + DRAWING_REAL_MS);
     ledger = finished.ledger;
     let draw = finished.draw;
     const stage = i === 0 ? 'shipping' : i === 1 ? 'delivered' : 'paid';
+    if (stage === 'shipping' && draw.winner === ME) {
+      draw = { ...draw, delivery: { ...draw.delivery!, nextAt: now + MINUTE } };
+    }
     if (stage !== 'shipping') {
       draw = {
         ...draw,
@@ -314,6 +324,34 @@ export function createWorld(now: number, rng: Rng, newSeed: SeedFn): World {
     nextTemplate,
     completedLive: 0,
   };
+}
+
+function giveWinToMe(draw: Draw, ledger: Entry[]): { draw: Draw; ledger: Entry[] } {
+  const index = draw.holders.findIndex(
+    (h) =>
+      draw.winningTicket != null &&
+      draw.winningTicket >= h.first &&
+      draw.winningTicket < h.first + h.count,
+  );
+  const holder = draw.holders[index];
+  if (!holder) return { draw, ledger };
+  const quote = quoteOrder(draw.ticketPrice, holder.count);
+  let ticketDone = false;
+  let feeDone = false;
+  const next = ledger.map((e) => {
+    if (e.drawId !== draw.id || e.from !== Accounts.crowd || e.ts !== holder.at) return e;
+    if (!ticketDone && e.kind === 'ticket' && e.amount === quote.subtotal) {
+      ticketDone = true;
+      return { ...e, from: Accounts.me };
+    }
+    if (!feeDone && e.kind === 'fee_hold' && e.amount === quote.fees) {
+      feeDone = true;
+      return { ...e, from: Accounts.me };
+    }
+    return e;
+  });
+  const holders = draw.holders.map((h, i) => (i === index ? { ...h, buyer: ME } : h));
+  return { draw: { ...draw, holders, winner: ME }, ledger: next };
 }
 
 function settleWinner(draw: Draw, closedAt: number): Draw {
@@ -534,7 +572,7 @@ export function tick(world: World, realDtMs: number, rng: Rng, newSeed: SeedFn):
           ...draw,
           delivery: {
             stage: 'delivered',
-            nextAt: now + DELIVERED_MS,
+            nextAt: now + (draw.winner === ME ? 2 * MINUTE : DELIVERED_MS),
             history: [...draw.delivery.history, { stage: 'delivered', at: now }],
           },
         };

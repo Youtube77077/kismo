@@ -13,15 +13,16 @@ import { defaultUser, STARTING_COINS, type UserProfile } from './user';
 
 export const newSeed = () => seedFromBytes(Crypto.getRandomBytes(32));
 
+const HOUR_MS = 3_600_000;
 const rng = createRng((Date.now() ^ 0x5f3759df) >>> 0);
 
 function freshWorld(now = Date.now()): World {
-  const world = engine.createWorld(now, rng, newSeed);
+  const world = engine.createWorld(now, rng, newSeed, { winForMe: true });
   return {
     ...world,
     ledger: world.ledger.concat(
       makeEntry({
-        ts: now,
+        ts: now - 2 * HOUR_MS,
         from: Accounts.mint,
         to: Accounts.me,
         amount: STARTING_COINS,
