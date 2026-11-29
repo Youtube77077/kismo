@@ -5,7 +5,6 @@ import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip } from '@/components/Chip';
 import { ItemImage } from '@/components/ItemImage';
 import { Tap } from '@/components/Tap';
 import { Txt } from '@/components/Txt';
@@ -13,9 +12,8 @@ import { categories, type CategoryId } from '@/data/categories';
 import { formatCount } from '@/lib/money';
 import { useDraws, useUser } from '@/services';
 import { currentDrawOf } from '@/sim/engine';
+import type { ImageRef } from '@/sim/types';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
-
-type Sort = 'recommended' | 'popular' | 'az';
 
 export default function CategoriesScreen() {
   const insets = useSafeAreaInsets();
@@ -24,12 +22,14 @@ export default function CategoriesScreen() {
   const { c } = useTheme();
   const { draws, shows } = useDraws();
   const user = useUser();
-  const [sort, setSort] = useState<Sort>('recommended');
   const [query, setQuery] = useState('');
   const tileW = (Math.min(width, 640) - space(4) - space(1.5)) / 2;
 
   const stats = useMemo(() => {
-    const out = new Map<CategoryId, { live: number; viewers: number; listings: number }>();
+    const out = new Map<
+      CategoryId,
+      { live: number; viewers: number; listings: number; photo?: ImageRef }
+    >();
     for (const cat of categories) out.set(cat.id, { live: 0, viewers: 0, listings: 0 });
     for (const sh of Object.values(shows)) {
       if (sh.status !== 'live') continue;
@@ -38,9 +38,14 @@ export default function CategoriesScreen() {
       const st = out.get(cur.item.category)!;
       st.live += 1;
       st.viewers += sh.viewers;
+      st.photo ??= cur.item.images[0];
     }
     for (const d of Object.values(draws))
-      if (d.showId == null && d.status === 'live') out.get(d.item.category)!.listings += 1;
+      if (d.showId == null && d.status === 'live') {
+        const st = out.get(d.item.category)!;
+        st.listings += 1;
+        st.photo ??= d.item.images[0];
+      }
     return out;
   }, [draws, shows]);
 
@@ -52,15 +57,12 @@ export default function CategoriesScreen() {
         x.label.toLowerCase().includes(q) ||
         x.subs.some((sub) => sub.label.toLowerCase().includes(q)),
     );
-    if (sort === 'az') return [...filtered].sort((a, b) => a.label.localeCompare(b.label));
-    if (sort === 'popular')
-      return [...filtered].sort(
-        (a, b) => (stats.get(b.id)?.viewers ?? 0) - (stats.get(a.id)?.viewers ?? 0),
-      );
-    return [...filtered].sort(
-      (a, b) => Number(user.interests.includes(b.id)) - Number(user.interests.includes(a.id)),
-    );
-  }, [query, sort, stats, user.interests]);
+    const score = (id: CategoryId) => {
+      const st = stats.get(id)!;
+      return st.live * 1000 + st.listings * 100 + (user.interests.includes(id) ? 10 : 0);
+    };
+    return [...filtered].sort((a, b) => score(b.id as CategoryId) - score(a.id as CategoryId));
+  }, [query, stats, user.interests]);
 
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
@@ -84,21 +86,6 @@ export default function CategoriesScreen() {
             </Tap>
           ) : null}
         </View>
-        <View style={s.sorts}>
-          <Chip
-            small
-            label="Recommended"
-            selected={sort === 'recommended'}
-            onPress={() => setSort('recommended')}
-          />
-          <Chip
-            small
-            label="Popular"
-            selected={sort === 'popular'}
-            onPress={() => setSort('popular')}
-          />
-          <Chip small label="A–Z" selected={sort === 'az'} onPress={() => setSort('az')} />
-        </View>
         <View style={s.grid}>
           {list.map((cat, i) => {
             const st = stats.get(cat.id)!;
@@ -116,7 +103,7 @@ export default function CategoriesScreen() {
                   testID={`category-${cat.id}`}
                 >
                   <ItemImage
-                    image={{ kind: 'art', art: cat.art }}
+                    image={st.photo ?? { kind: 'art', art: cat.art }}
                     style={[s.tileImage, { height: tileW * 0.72 }]}
                   />
                   {st.live > 0 ? (
@@ -135,9 +122,11 @@ export default function CategoriesScreen() {
                       </Txt>
                     </View>
                     <Txt variant="caption" tone="muted" numberOfLines={1}>
-                      {st.viewers
-                        ? `${formatCount(st.viewers)} watching`
-                        : `${st.listings} listing${st.listings === 1 ? '' : 's'}`}
+                      {st.live
+                        ? `${st.live} live now · ${formatCount(st.viewers)} watching`
+                        : st.listings
+                          ? `${st.listings} to win`
+                          : 'Nothing right now'}
                     </Txt>
                   </View>
                 </Tap>

@@ -65,7 +65,7 @@ export default function SaferPlayScreen() {
 
   return (
     <Screen>
-      <TopBar title="Advanced settings" fallback="/profile" />
+      <TopBar title="Limits and breaks" fallback="/profile" />
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space(4) }]}
       >

@@ -5,6 +5,7 @@ import { memo } from 'react';
 import { View } from 'react-native';
 
 import { allInPrice } from '@/lib/fees';
+import { formatMoney } from '@/lib/money';
 import type { Creator, Draw, Show } from '@/sim/types';
 import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
@@ -64,7 +65,7 @@ export const ShowTile = memo(function ShowTile({
   const live = show.status === 'live';
   return (
     <Tap
-      accessibilityLabel={`${creator?.name ?? 'Host'} live: ${show.title}. Open`}
+      accessibilityLabel={`${creator?.name ?? 'Host'} ${live ? 'is live' : 'goes live soon'}: ${current?.item.title ?? show.title}. Open`}
       onPress={() => router.push(`/live/${show.id}`)}
       scaleTo={0.97}
       style={[s.showTile, { width, height: width * 1.42 }]}
@@ -91,30 +92,11 @@ export const ShowTile = memo(function ShowTile({
       <View style={s.showBottom}>
         <CreatorLine creator={creator} size={18} onMedia />
         <Txt variant="subheading" color={fixed.white} numberOfLines={2}>
-          {show.title}
+          {current?.item.title ?? show.title}
         </Txt>
         {current ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            {live ? <View style={s.sellDot} /> : null}
-            <Money cents={allInPrice(current.ticketPrice)} variant="caption" color={fixed.lime} />
-            <Txt
-              variant="caption"
-              color="rgba(255,255,255,0.85)"
-              numberOfLines={1}
-              style={{ flexShrink: 1 }}
-            >
-              {current.item.title}
-            </Txt>
-          </View>
-        ) : null}
-        {next && live ? (
-          <Txt
-            variant="label"
-            color="rgba(255,255,255,0.6)"
-            numberOfLines={1}
-            style={{ letterSpacing: 0.3 }}
-          >
-            NEXT · {next.item.title}
+          <Txt variant="caption" color={fixed.lime}>
+            {formatMoney(allInPrice(current.ticketPrice))} a ticket
           </Txt>
         ) : null}
       </View>

@@ -65,6 +65,13 @@ export interface UserService {
   isReady(): boolean;
   update(patch: Partial<UserProfile>): Promise<void>;
   applyAsSeller(app: Omit<SellerApplication, 'appliedAt'>): Promise<void>;
+  openThread(personId: string, name: string): string;
+  sendMessage(threadId: string, text: string): void;
+  acceptRequest(threadId: string): void;
+  deleteThread(threadId: string): void;
+  markRead(threadId: string): void;
+  addFriend(personId: string, name: string): void;
+  removeFriend(personId: string): void;
   verifyIdentity(): Promise<{ adult: boolean }>;
   trackUsage(seconds: number): void;
   markWatched(showId: string): void;

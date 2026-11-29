@@ -1,5 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { BadgeCheck, CalendarDays, MapPin, Radio, Star, Trophy } from 'lucide-react-native';
+import {
+  BadgeCheck,
+  CalendarDays,
+  Clock,
+  MapPin,
+  MessageCircle,
+  Radio,
+  Star,
+  Trophy,
+  UserCheck,
+  UserPlus,
+} from 'lucide-react-native';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -47,6 +58,7 @@ export default function CreatorProfile() {
   const creator = id ? creators[id] : undefined;
   const isMe = id === ME;
   const following = !!id && user.follows.includes(`creator:${id}`);
+  const friend = user.friends.find((f) => f.id === id);
 
   const liveShow = Object.values(shows).find((x) => x.creatorId === id && x.status === 'live');
   const nextShow = Object.values(shows)
@@ -190,21 +202,62 @@ export default function CreatorProfile() {
             }
           />
         ) : (
-          <Button
-            label={following ? 'Following' : 'Follow'}
-            variant={following ? 'secondary' : 'inverse'}
-            onPress={() => {
-              services.user.update({
-                follows: following
-                  ? user.follows.filter((f) => f !== `creator:${id}`)
-                  : [...user.follows, `creator:${id}`],
-              });
-              if (!following)
-                toast(`Following ${creator?.name.split(' ')[0]}`, {
-                  body: 'You’ll see their draws first.',
+          <View style={styles.actionsRow}>
+            <Button
+              label={following ? 'Following' : 'Follow'}
+              variant={following ? 'secondary' : 'inverse'}
+              onPress={() => {
+                services.user.update({
+                  follows: following
+                    ? user.follows.filter((f) => f !== `creator:${id}`)
+                    : [...user.follows, `creator:${id}`],
                 });
-            }}
-          />
+                if (!following)
+                  toast(`Following ${creator?.name.split(' ')[0]}`, {
+                    body: 'You’ll see their shows first.',
+                  });
+              }}
+              style={{ flex: 1 }}
+            />
+            <Button
+              label="Message"
+              variant="secondary"
+              icon={MessageCircle}
+              onPress={() => {
+                if (!id || !creator) return;
+                const threadId = services.user.openThread(id, creator.handle);
+                router.push(`/messages/${threadId}`);
+              }}
+              style={{ flex: 1 }}
+              testID="creator-message"
+            />
+            <Tap
+              accessibilityLabel={
+                friend?.status === 'friends'
+                  ? 'Friends'
+                  : friend
+                    ? 'Friend request sent'
+                    : 'Add friend'
+              }
+              onPress={() => {
+                if (!id || !creator || friend) return;
+                services.user.addFriend(id, creator.handle);
+                toast('Friend request sent', {
+                  body: `We’ll let you know when ${creator.name.split(' ')[0]} accepts.`,
+                });
+              }}
+              style={[styles.friendBtn, friend?.status === 'friends' && styles.friendOn]}
+              testID="creator-add-friend"
+            >
+              {friend?.status === 'friends' ? (
+                <UserCheck size={20} color={c.inverse} />
+              ) : friend ? (
+                <Clock size={20} color={c.text} />
+              ) : (
+                <UserPlus size={20} color={c.text} />
+              )}
+            </Tap>
+          </View>
         )}
 
         {liveShow ? (
@@ -314,6 +367,16 @@ const useStyles = makeStyles((c) => ({
   },
   pastThumb: { width: 56, height: 56, borderRadius: radius.sm },
   liveTap: { alignItems: 'center', paddingTop: 8 },
+  actionsRow: { flexDirection: 'row', gap: space(1), alignItems: 'center' },
+  friendBtn: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: c.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  friendOn: { backgroundColor: c.text },
   livePill: {
     marginTop: -12,
     backgroundColor: fixed.pink,

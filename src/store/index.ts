@@ -27,7 +27,7 @@ function freshWorld(now = Date.now()): World {
         to: Accounts.me,
         amount: economics.startingBalance,
         kind: 'topup',
-        memo: 'Demo balance',
+        memo: 'Welcome balance',
       }),
     ),
   };

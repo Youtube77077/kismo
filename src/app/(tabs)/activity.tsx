@@ -2,6 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ChevronRight,
   Plus,
   ReceiptText,
   Ticket,
@@ -11,57 +12,113 @@ import {
 } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CreatorLine } from '@/components/Cards';
 import { StageBar, StagePill } from '@/components/DeliveryTimeline';
 import { ItemImage } from '@/components/ItemImage';
 import { Money } from '@/components/Money';
-import { ProgressBar } from '@/components/ProgressBar';
 import { SaleTimer } from '@/components/SaleTimer';
 import { EmptyState } from '@/components/StateViews';
 import { Tap } from '@/components/Tap';
 import { Txt } from '@/components/Txt';
 import { formatMoney } from '@/lib/money';
-import { formatAgo } from '@/lib/time';
+import { formatDay } from '@/lib/time';
 import { services, useDraws, useUser, useWallet, type Transaction } from '@/services';
-import { ticketsOf } from '@/sim/engine';
+import { DAY, ticketsOf } from '@/sim/engine';
 import { ME, type Draw } from '@/sim/types';
 import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
-type Tab = 'active' | 'wins' | 'past' | 'payments';
+type Tab = 'tickets' | 'wins' | 'payments';
 
-function ranges(d: Draw) {
-  return d.holders
-    .filter((h) => h.buyer === ME)
-    .map((h) => (h.count === 1 ? `#${h.first}` : `#${h.first}–${h.first + h.count - 1}`))
-    .join(', ');
-}
+type PaymentGroup = {
+  key: string;
+  kind: Transaction['kind'];
+  title: string;
+  drawId?: string;
+  amount: number;
+  fees: number;
+  quantity: number;
+  buys: number;
+  ts: number;
+};
 
 const kindMeta: Record<
   Transaction['kind'],
-  { icon: LucideIcon; label: (t: Transaction) => string }
+  { icon: LucideIcon; label: (g: PaymentGroup) => string }
 > = {
   tickets: {
     icon: Ticket,
-    label: (t) => `${t.quantity ?? ''} ticket${t.quantity === 1 ? '' : 's'}`.trim(),
+    label: (g) =>
+      `${g.quantity} ticket${g.quantity === 1 ? '' : 's'}${g.buys > 1 ? ` in ${g.buys} buys` : ''}`,
   },
-  refund: { icon: Undo2, label: () => 'Refund' },
-  topup: { icon: Plus, label: () => 'Added' },
-  payout: { icon: ArrowDownLeft, label: () => 'Payout' },
-  win: { icon: Trophy, label: () => 'You won' },
-  cashout: { icon: ArrowUpRight, label: () => 'Cash out' },
+  refund: { icon: Undo2, label: () => 'Refunded' },
+  topup: { icon: Plus, label: () => 'Added to balance' },
+  payout: { icon: ArrowDownLeft, label: () => 'Paid to you' },
+  win: { icon: Trophy, label: () => 'You won this' },
+  cashout: { icon: ArrowUpRight, label: () => 'Cashed out' },
 };
+
+function dayLabel(ts: number, now: number) {
+  const days = Math.floor(now / DAY) - Math.floor(ts / DAY);
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  return formatDay(ts);
+}
+
+function groupPayments(list: Transaction[], now: number) {
+  const days: { label: string; items: PaymentGroup[] }[] = [];
+  for (const t of list) {
+    const label = dayLabel(t.ts, now);
+    let day = days[days.length - 1];
+    if (!day || day.label !== label) {
+      day = { label, items: [] };
+      days.push(day);
+    }
+    const same =
+      t.kind === 'tickets' && t.drawId
+        ? day.items.find((g) => g.kind === 'tickets' && g.drawId === t.drawId)
+        : undefined;
+    if (same) {
+      same.amount += t.amount;
+      same.fees += t.fees;
+      same.quantity += t.quantity ?? 0;
+      same.buys += 1;
+    } else {
+      day.items.push({
+        key: t.id,
+        kind: t.kind,
+        title: t.title,
+        drawId: t.drawId,
+        amount: t.amount,
+        fees: t.fees,
+        quantity: t.quantity ?? 0,
+        buys: 1,
+        ts: t.ts,
+      });
+    }
+  }
+  return days;
+}
+
+function chance(d: Draw, mine: number) {
+  if (!mine || !d.ticketsSold) return null;
+  return Math.max(1, Math.round(d.ticketsSold / mine));
+}
 
 export default function ActivityScreen() {
   const params = useLocalSearchParams<{ tab?: string }>();
   const insets = useSafeAreaInsets();
   const s = useStyles();
   const { c } = useTheme();
-  const { draws, creators, now } = useDraws();
+  const { draws, now } = useDraws();
   const { transactions } = useWallet();
-  const [tab, setTab] = useState<Tab>((params.tab as Tab) ?? 'active');
+  const initial: Tab = params.tab === 'wins' || params.tab === 'payments' ? params.tab : 'tickets';
+  const [tab, setTab] = useState<Tab>(initial);
+  const [lastParam, setLastParam] = useState(params.tab);
+  if (params.tab !== lastParam) {
+    setLastParam(params.tab);
+    setTab(initial);
+  }
 
   const { active, wins, past } = useMemo(() => {
     const mine = Object.values(draws).filter((d) => d.holders.some((h) => h.buyer === ME));
@@ -76,6 +133,18 @@ export default function ActivityScreen() {
     };
   }, [draws]);
 
+  const payments = useMemo(
+    () => groupPayments(transactions.slice(0, 200), now),
+    [transactions, now],
+  );
+  const spentMonth = useMemo(
+    () =>
+      transactions
+        .filter((t) => t.kind === 'tickets' && now - t.ts < 30 * DAY)
+        .reduce((sum, t) => sum - t.amount, 0),
+    [transactions, now],
+  );
+
   const finishedIds = [...wins, ...past].map((d) => d.id).join(',');
   const user = useUser();
   const seen = user.seenDraws;
@@ -88,12 +157,61 @@ export default function ActivityScreen() {
   );
 
   const tabs: { id: Tab; label: string; count?: number }[] = [
-    { id: 'active', label: 'Active', count: active.length },
+    { id: 'tickets', label: 'Tickets', count: active.length },
     { id: 'wins', label: 'Wins', count: wins.length },
-    { id: 'past', label: 'Past' },
     { id: 'payments', label: 'Payments' },
   ];
-  const list = tab === 'active' ? active : tab === 'wins' ? wins : past;
+
+  const open = (d: Draw) =>
+    router.push(
+      d.winner === ME && d.status === 'complete'
+        ? `/win/${d.id}`
+        : d.showId
+          ? `/live/${d.showId}`
+          : `/draw/${d.id}`,
+    );
+
+  const ticketCard = (d: Draw) => {
+    const n = ticketsOf(d, ME);
+    const odds = chance(d, n);
+    const inPlay = ['live', 'closing', 'drawing'].includes(d.status);
+    return (
+      <Tap
+        key={d.id}
+        accessibilityLabel={`${d.item.title}. ${n} tickets. Open`}
+        onPress={() => open(d)}
+        style={s.card}
+        scaleTo={0.98}
+      >
+        <ItemImage image={d.item.images[0]} style={s.thumb} />
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Txt variant="bodyStrong" numberOfLines={1}>
+            {d.item.title}
+          </Txt>
+          <Txt variant="caption" tone="muted" numberOfLines={1}>
+            {n} {n === 1 ? 'ticket' : 'tickets'}
+            {inPlay && odds ? ` · 1 in ${odds} chance` : ''}
+          </Txt>
+          {inPlay ? (
+            <Txt variant="caption" tone={d.status === 'live' ? 'muted' : 'pink'}>
+              {d.status === 'live' ? `${d.ticketsSold} sold so far` : 'Picking a winner now'}
+            </Txt>
+          ) : (
+            <Txt variant="caption" tone="muted" numberOfLines={1}>
+              {d.status === 'refunded'
+                ? 'Refunded in full'
+                : `Ticket #${d.winningTicket} won · not yours this time`}
+            </Txt>
+          )}
+        </View>
+        {inPlay && d.status === 'live' ? (
+          <SaleTimer draw={d} />
+        ) : (
+          <ChevronRight size={18} color={c.muted} />
+        )}
+      </Tap>
+    );
+  };
 
   return (
     <View style={[s.screen, { paddingTop: insets.top }]}>
@@ -105,7 +223,7 @@ export default function ActivityScreen() {
           <Tap
             key={t.id}
             accessibilityRole="tab"
-            accessibilityLabel={t.label}
+            accessibilityLabel={t.count ? `${t.label}, ${t.count}` : t.label}
             accessibilityState={{ selected: tab === t.id }}
             onPress={() => setTab(t.id)}
             style={[s.segBtn, tab === t.id && s.segOn]}
@@ -118,159 +236,149 @@ export default function ActivityScreen() {
               style={{ fontFamily: fonts.bold }}
             >
               {t.label}
-              {t.count ? ` ${t.count}` : ''}
+              {t.count ? ` · ${t.count}` : ''}
             </Txt>
           </Tap>
         ))}
       </View>
 
       <ScrollView contentContainerStyle={s.content}>
-        {tab === 'payments' ? (
-          transactions.length === 0 ? (
-            <EmptyState
-              icon={ReceiptText}
-              title="No payments yet"
-              body="Tickets, refunds and payouts show up here."
-            />
-          ) : (
-            transactions.slice(0, 80).map((t, i) => {
-              const m = kindMeta[t.kind];
-              const Icon = m.icon;
-              return (
-                <Animated.View
-                  key={t.id}
-                  entering={FadeInDown.delay(Math.min(i, 8) * 25).duration(200)}
-                >
-                  <Tap
-                    accessibilityLabel={`${m.label(t)} ${t.title}`}
-                    onPress={() =>
-                      t.drawId
-                        ? router.push(t.kind === 'win' ? `/win/${t.drawId}` : `/draw/${t.drawId}`)
-                        : undefined
-                    }
-                    style={s.row}
-                    scaleTo={0.98}
-                  >
-                    <View style={s.rowIcon}>
-                      <Icon size={18} color={c.text} />
-                    </View>
-                    <View style={{ flex: 1, minWidth: 0 }}>
-                      <Txt variant="bodyStrong" numberOfLines={1}>
-                        {t.title}
-                      </Txt>
-                      <Txt variant="caption" tone="muted" numberOfLines={1}>
-                        {m.label(t)}
-                        {t.fees > 0
-                          ? ` · incl. ${formatMoney(t.fees, { forceDecimals: true })} fees`
-                          : ''}{' '}
-                        · {formatAgo(now - t.ts)}
-                      </Txt>
-                    </View>
-                    {t.kind === 'win' ? (
-                      <Txt variant="caption">Prize</Txt>
-                    ) : (
-                      <Money
-                        cents={t.amount}
-                        sign
-                        variant="bodyStrong"
-                        tone={t.amount > 0 ? 'text' : 'muted'}
-                      />
-                    )}
-                  </Tap>
-                </Animated.View>
-              );
-            })
-          )
-        ) : list.length === 0 ? (
-          tab === 'active' ? (
+        {tab === 'tickets' ? (
+          active.length + past.length === 0 ? (
             <EmptyState
               icon={Ticket}
-              title="No tickets in play"
-              body="Tap a price in any live show and it shows up here."
+              title="No tickets yet"
+              body="Tap a price in any live show. Your tickets show up here."
               action="Watch a live show"
               onAction={() => router.navigate('/lives')}
             />
-          ) : tab === 'wins' ? (
+          ) : (
+            <>
+              {active.length ? (
+                <>
+                  <Txt variant="label" tone="muted" style={s.section}>
+                    IN PLAY
+                  </Txt>
+                  {active.map(ticketCard)}
+                </>
+              ) : null}
+              {past.length ? (
+                <>
+                  <Txt variant="label" tone="muted" style={s.section}>
+                    FINISHED
+                  </Txt>
+                  {past.slice(0, 30).map(ticketCard)}
+                </>
+              ) : null}
+            </>
+          )
+        ) : tab === 'wins' ? (
+          wins.length === 0 ? (
             <EmptyState
               icon={Trophy}
               title="No wins yet"
-              body="Every ticket is a real chance."
+              body="Items you win show up here, with delivery tracking."
               action="Watch a live show"
               onAction={() => router.navigate('/lives')}
             />
           ) : (
-            <EmptyState
-              icon={Undo2}
-              title="Nothing finished yet"
-              body="Draws you joined land here once they’re done."
-            />
-          )
-        ) : (
-          list.map((d, i) => {
-            const n = ticketsOf(d, ME);
-            return (
-              <Animated.View
+            wins.map((d) => (
+              <Tap
                 key={d.id}
-                entering={FadeInDown.delay(Math.min(i, 6) * 35).duration(220)}
+                accessibilityLabel={`${d.item.title}. Track delivery`}
+                onPress={() => router.push(`/win/${d.id}`)}
+                style={[s.card, s.cardColumn]}
+                scaleTo={0.98}
               >
-                <Tap
-                  accessibilityLabel={`${d.item.title}. Open`}
-                  onPress={() =>
-                    router.push(
-                      tab === 'wins'
-                        ? `/win/${d.id}`
-                        : d.showId
-                          ? `/live/${d.showId}`
-                          : `/draw/${d.id}`,
-                    )
-                  }
-                  style={s.card}
-                  scaleTo={0.98}
-                >
-                  <View style={s.cardTop}>
-                    <ItemImage image={d.item.images[0]} style={s.thumb} />
-                    <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                      <Txt variant="subheading" numberOfLines={1}>
-                        {d.item.title}
-                      </Txt>
-                      <CreatorLine creator={creators[d.creatorId]} size={16} />
-                      <Txt variant="caption" tone="muted" numberOfLines={1}>
-                        {n} ticket{n === 1 ? '' : 's'} · {ranges(d)}
-                      </Txt>
-                    </View>
-                    {tab === 'active' ? <SaleTimer draw={d} /> : null}
-                  </View>
-                  {tab === 'active' ? (
-                    <View style={{ gap: 6 }}>
-                      <ProgressBar value={d.ticketsSold / d.totalTickets} height={8} />
-                      <View style={s.line}>
-                        <Txt variant="caption" tone="muted">
-                          Your chance: {n} in {d.totalTickets}
-                        </Txt>
-                        <Txt variant="caption" tone={d.status === 'live' ? 'muted' : 'pink'}>
-                          {d.status === 'live'
-                            ? `${d.totalTickets - d.ticketsSold} left`
-                            : 'Drawing now'}
-                        </Txt>
-                      </View>
-                    </View>
-                  ) : tab === 'past' ? (
-                    <Txt variant="caption" tone="muted">
-                      {d.status === 'refunded'
-                        ? 'Refunded in full'
-                        : `Ticket #${d.winningTicket} won · not yours this time`}{' '}
-                      · {formatAgo(now - (d.completedAt ?? now))}
+                <View style={s.cardRow}>
+                  <ItemImage image={d.item.images[0]} style={s.thumb} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Txt variant="bodyStrong" numberOfLines={1}>
+                      {d.item.title}
                     </Txt>
-                  ) : d.delivery ? (
-                    <View style={{ gap: space(1.5) }}>
-                      <StagePill stage={d.delivery.stage} />
-                      <StageBar stage={d.delivery.stage} />
-                    </View>
-                  ) : null}
-                </Tap>
-              </Animated.View>
-            );
-          })
+                    <Txt variant="caption" tone="muted">
+                      Ticket #{d.winningTicket} · worth {formatMoney(d.item.value)}
+                    </Txt>
+                  </View>
+                  <ChevronRight size={18} color={c.muted} />
+                </View>
+                {d.delivery ? (
+                  <View style={{ gap: space(1) }}>
+                    <StagePill stage={d.delivery.stage} />
+                    <StageBar stage={d.delivery.stage} />
+                  </View>
+                ) : null}
+              </Tap>
+            ))
+          )
+        ) : payments.length === 0 ? (
+          <EmptyState
+            icon={ReceiptText}
+            title="No payments yet"
+            body="Tickets, refunds and payouts show up here."
+          />
+        ) : (
+          <>
+            <View style={s.summary}>
+              <Txt variant="caption" tone="muted">
+                Spent on tickets, last 30 days
+              </Txt>
+              <Money cents={spentMonth} variant="title" />
+            </View>
+            {payments.map((day) => (
+              <View key={day.label} style={{ gap: space(1) }}>
+                <Txt variant="label" tone="muted" style={s.section}>
+                  {day.label.toUpperCase()}
+                </Txt>
+                <View style={s.group}>
+                  {day.items.map((g, i) => {
+                    const m = kindMeta[g.kind];
+                    const Icon = m.icon;
+                    return (
+                      <Tap
+                        key={g.key}
+                        accessibilityLabel={`${g.title}. ${m.label(g)}`}
+                        onPress={() =>
+                          g.drawId
+                            ? router.push(
+                                g.kind === 'win' ? `/win/${g.drawId}` : `/draw/${g.drawId}`,
+                              )
+                            : undefined
+                        }
+                        style={[s.payRow, i > 0 && s.payDivider]}
+                        scaleTo={0.99}
+                      >
+                        <View style={s.rowIcon}>
+                          <Icon size={18} color={c.text} />
+                        </View>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Txt variant="bodyStrong" numberOfLines={1}>
+                            {g.title}
+                          </Txt>
+                          <Txt variant="caption" tone="muted" numberOfLines={1}>
+                            {m.label(g)}
+                            {g.fees > 0
+                              ? ` · incl. ${formatMoney(g.fees, { forceDecimals: true })} fees`
+                              : ''}
+                          </Txt>
+                        </View>
+                        {g.kind === 'win' ? (
+                          <Txt variant="caption">Prize</Txt>
+                        ) : (
+                          <Money
+                            cents={g.amount}
+                            sign
+                            variant="bodyStrong"
+                            tone={g.amount > 0 ? 'text' : 'muted'}
+                          />
+                        )}
+                      </Tap>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+          </>
         )}
       </ScrollView>
     </View>
@@ -286,11 +394,11 @@ const useStyles = makeStyles((c) => ({
     backgroundColor: c.surface,
     borderRadius: radius.pill,
     padding: 4,
-    marginBottom: space(1.5),
+    marginBottom: space(1),
   },
   segBtn: {
     flex: 1,
-    height: 38,
+    height: 40,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
@@ -299,33 +407,43 @@ const useStyles = makeStyles((c) => ({
   content: {
     paddingHorizontal: space(2),
     paddingBottom: space(6),
-    gap: space(1.25),
+    gap: space(1),
     maxWidth: 640,
     width: '100%',
     alignSelf: 'center',
   },
+  section: { marginTop: space(1.5), marginBottom: 2 },
   card: {
-    backgroundColor: c.surface,
-    borderRadius: radius.lg,
-    padding: space(1.5),
-    gap: space(1.5),
-  },
-  cardTop: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
-  thumb: { width: 60, height: 60, borderRadius: radius.sm },
-  line: { flexDirection: 'row', justifyContent: 'space-between' },
-  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space(1.5),
     backgroundColor: c.surface,
     borderRadius: radius.lg,
-    padding: space(1.5),
+    padding: space(1.25),
+  },
+  cardColumn: { flexDirection: 'column', alignItems: 'stretch' },
+  cardRow: { flexDirection: 'row', alignItems: 'center', gap: space(1.5) },
+  thumb: { width: 56, height: 56, borderRadius: radius.sm },
+  summary: {
+    backgroundColor: c.surface,
+    borderRadius: radius.lg,
+    padding: space(2),
+    gap: 2,
+    marginTop: space(0.5),
+  },
+  group: { backgroundColor: c.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  payRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    paddingHorizontal: space(1.5),
     minHeight: 64,
   },
+  payDivider: { borderTopWidth: 1, borderTopColor: c.border },
   rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: c.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',

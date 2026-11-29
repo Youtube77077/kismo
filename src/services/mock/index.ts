@@ -1,8 +1,10 @@
 import { quoteOrder } from '@/lib/fees';
+import { isFriend, newEntryId, pickReply, threadFor, withMessage } from '@/lib/social';
 import { Accounts, balanceOf, type Entry } from '@/lib/ledger';
 import { startOfDay } from '@/sim/engine';
 import { ME, type Draw, type World } from '@/sim/types';
 import { onSimEvents, useApp } from '@/store';
+import type { Thread } from '@/store/user';
 
 import type {
   AdminService,
@@ -193,6 +195,91 @@ export const user: UserService = {
     await latency();
     useApp.getState().applySeller(app);
     setTimeout(() => useApp.getState().setCreatorStatus(ME, 'approved'), 6000);
+  },
+  openThread: (personId, name) => {
+    const u = useApp.getState().user;
+    const existing = threadFor(u.threads, personId);
+    if (existing) return existing.id;
+    const id = `t-${personId}-${Date.now().toString(36)}`;
+    const thread: Thread = {
+      id,
+      personId,
+      name,
+      status: 'open',
+      messages: [],
+      unread: 0,
+      updatedAt: Date.now(),
+    };
+    useApp.getState().updateUser({ threads: [thread, ...u.threads] });
+    return id;
+  },
+  sendMessage: (threadId, text) => {
+    const body = text.trim();
+    if (!body) return;
+    const u = useApp.getState().user;
+    const thread = u.threads.find((t) => t.id === threadId);
+    if (!thread) return;
+    const firstContact = thread.messages.length === 0 && !isFriend(u.friends, thread.personId);
+    const sent: Thread = {
+      ...withMessage(thread, { id: newEntryId(), from: 'me', text: body, ts: Date.now() }),
+      status:
+        thread.status === 'request-in' ? 'open' : firstContact ? 'request-out' : thread.status,
+    };
+    const patch = (t: Thread) =>
+      useApp.getState().updateUser({
+        threads: [t, ...useApp.getState().user.threads.filter((x) => x.id !== t.id)],
+      });
+    patch(sent);
+    setTimeout(
+      () => {
+        const current = useApp.getState().user.threads.find((t) => t.id === threadId);
+        if (!current) return;
+        const reply = {
+          id: newEntryId(),
+          from: 'them' as const,
+          text: pickReply(current),
+          ts: Date.now(),
+        };
+        patch({ ...withMessage(current, reply, 1), status: 'open' });
+      },
+      firstContact ? 4500 : 2200,
+    );
+  },
+  acceptRequest: (threadId) => {
+    const u = useApp.getState().user;
+    useApp.getState().updateUser({
+      threads: u.threads.map((t) => (t.id === threadId ? { ...t, status: 'open' } : t)),
+    });
+  },
+  deleteThread: (threadId) => {
+    const u = useApp.getState().user;
+    useApp.getState().updateUser({ threads: u.threads.filter((t) => t.id !== threadId) });
+  },
+  markRead: (threadId) => {
+    const u = useApp.getState().user;
+    if (!u.threads.some((t) => t.id === threadId && t.unread > 0)) return;
+    useApp.getState().updateUser({
+      threads: u.threads.map((t) => (t.id === threadId ? { ...t, unread: 0 } : t)),
+    });
+  },
+  addFriend: (personId, name) => {
+    const u = useApp.getState().user;
+    if (u.friends.some((f) => f.id === personId)) return;
+    useApp.getState().updateUser({
+      friends: [...u.friends, { id: personId, name, status: 'pending', since: Date.now() }],
+    });
+    setTimeout(() => {
+      const now = useApp.getState().user;
+      useApp.getState().updateUser({
+        friends: now.friends.map((f) =>
+          f.id === personId ? { ...f, status: 'friends', since: Date.now() } : f,
+        ),
+      });
+    }, 4000);
+  },
+  removeFriend: (personId) => {
+    const u = useApp.getState().user;
+    useApp.getState().updateUser({ friends: u.friends.filter((f) => f.id !== personId) });
   },
   verifyIdentity: async () => {
     await new Promise((r) => setTimeout(r, 2200));

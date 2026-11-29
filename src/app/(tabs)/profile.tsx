@@ -7,15 +7,16 @@ import {
   Globe,
   ChevronRight,
   HeartHandshake,
+  MessageCircle,
   Moon,
   Pencil,
   Radio,
-  ReceiptText,
   RotateCcw,
   Smartphone,
   Sparkles,
   Store,
   Sun,
+  Users,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useState } from 'react';
@@ -32,6 +33,7 @@ import { Tap } from '@/components/Tap';
 import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { haptics } from '@/lib/haptics';
+import { requestCount } from '@/lib/social';
 import { formatMoney } from '@/lib/money';
 import { services, useDraws, useUser, useWallet } from '@/services';
 import type { Appearance } from '@/theme/provider';
@@ -243,7 +245,104 @@ export default function ProfileScreen() {
         </View>
 
         <Txt variant="label" tone="muted" style={s.group}>
-          APPEARANCE
+          SELLING
+        </Txt>
+        {sellerStatus === 'approved' ? (
+          <Row
+            icon={Radio}
+            title="Start selling"
+            hint="Go live with several items, or list one"
+            onPress={() => router.push('/create')}
+            testID="profile-sell"
+          />
+        ) : (
+          <Row
+            icon={BadgeCheck}
+            title={sellerStatus === 'pending' ? 'Seller application sent' : 'Become a seller'}
+            hint={
+              sellerStatus === 'pending'
+                ? 'We’re taking a look, hang tight'
+                : 'Sell your stuff live. Takes a minute.'
+            }
+            onPress={() => router.push('/seller/apply')}
+            testID="profile-become-seller"
+          />
+        )}
+        {sellerStatus === 'approved' ? (
+          <Row
+            icon={Store}
+            title="Your shop"
+            hint="Your shows, listings and ratings"
+            onPress={() => router.push('/creator/me')}
+          />
+        ) : null}
+
+        <Txt variant="label" tone="muted" style={s.group}>
+          PEOPLE
+        </Txt>
+        <Row
+          icon={MessageCircle}
+          title="Messages"
+          hint={
+            requestCount(user.threads)
+              ? `${requestCount(user.threads)} new request${requestCount(user.threads) > 1 ? 's' : ''}`
+              : 'Chats with sellers and friends'
+          }
+          onPress={() => router.push('/messages')}
+          testID="profile-messages"
+        />
+        <Row
+          icon={Users}
+          title="Friends"
+          hint={
+            user.friends.filter((f) => f.status === 'friends').length
+              ? `${user.friends.filter((f) => f.status === 'friends').length} friends`
+              : 'Add people you know'
+          }
+          onPress={() => router.push('/friends')}
+          testID="profile-friends"
+        />
+
+        <Txt variant="label" tone="muted" style={s.group}>
+          ACCOUNT
+        </Txt>
+        <Row
+          icon={CreditCard}
+          title="Payment methods"
+          hint={
+            user.cards.length
+              ? `${user.cards.length} card${user.cards.length > 1 ? 's' : ''} saved`
+              : 'Add a card'
+          }
+          onPress={() => router.push('/settings/cards')}
+          testID="profile-cards"
+        />
+        <Row
+          icon={Globe}
+          title="Currency & country"
+          hint={`Prices in ${user.currency}`}
+          onPress={() => router.push('/settings/currency')}
+          testID="profile-currency"
+        />
+        <Row
+          icon={HeartHandshake}
+          title="Limits and breaks"
+          hint="Spending limit, screen time and pauses"
+          onPress={() => router.push('/safer-play')}
+          testID="profile-safer-play"
+        />
+        <Row
+          icon={Sparkles}
+          title="Change your interests"
+          hint="Pick what you want to see more of"
+          onPress={() => {
+            services.user.update({ onboarded: false });
+            router.replace('/onboarding');
+          }}
+        />
+
+        <Txt variant="label" tone="muted" style={s.group}>
+          APP
         </Txt>
         <View style={s.segment} accessibilityRole="radiogroup" accessibilityLabel="Appearance">
           {appearanceOptions.map((o) => {
@@ -273,84 +372,6 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        <Txt variant="label" tone="muted" style={s.group}>
-          SELLING
-        </Txt>
-        {sellerStatus === 'approved' ? (
-          <Row
-            icon={Radio}
-            title="Start selling"
-            hint="Go live with several items, or list one"
-            onPress={() => router.push('/create')}
-            testID="profile-sell"
-          />
-        ) : (
-          <Row
-            icon={BadgeCheck}
-            title={sellerStatus === 'pending' ? 'Seller application sent' : 'Become a seller'}
-            hint={
-              sellerStatus === 'pending'
-                ? 'We’re taking a look, hang tight'
-                : 'Sell your stuff live. Takes a minute.'
-            }
-            onPress={() => router.push('/seller/apply')}
-            testID="profile-become-seller"
-          />
-        )}
-        <Row
-          icon={Store}
-          title="Your shop"
-          hint="Your shows, listings and ratings"
-          onPress={() => router.push('/creator/me')}
-        />
-
-        <Txt variant="label" tone="muted" style={s.group}>
-          ACCOUNT
-        </Txt>
-        <Row
-          icon={CreditCard}
-          title="Payment methods"
-          hint={
-            user.cards.length
-              ? `${user.cards.length} card${user.cards.length > 1 ? 's' : ''} saved`
-              : 'Add a card'
-          }
-          onPress={() => router.push('/settings/cards')}
-          testID="profile-cards"
-        />
-        <Row
-          icon={Globe}
-          title="Currency & country"
-          hint={`Prices in ${user.currency}`}
-          onPress={() => router.push('/settings/currency')}
-          testID="profile-currency"
-        />
-        <Row
-          icon={ReceiptText}
-          title="Payments"
-          hint="Tickets, refunds and payouts"
-          onPress={() => router.navigate({ pathname: '/activity', params: { tab: 'payments' } })}
-        />
-        <Row
-          icon={HeartHandshake}
-          title="Advanced settings"
-          hint="Spending and screen time limits, breaks"
-          onPress={() => router.push('/safer-play')}
-          testID="profile-safer-play"
-        />
-        <Row
-          icon={Sparkles}
-          title="Change your interests"
-          hint="Pick what you want to see more of"
-          onPress={() => {
-            services.user.update({ onboarded: false });
-            router.replace('/onboarding');
-          }}
-        />
-
-        <Txt variant="label" tone="muted" style={s.group}>
-          MORE
-        </Txt>
         <Row
           icon={BarChart3}
           title="Admin panel"

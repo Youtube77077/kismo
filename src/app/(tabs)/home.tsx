@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, Flame, Search, SearchX, X } from 'lucide-react-native';
+import { ChevronRight, Flame, MessageCircle, Search, SearchX, X } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -16,10 +16,11 @@ import { toast } from '@/components/Toast';
 import { Txt } from '@/components/Txt';
 import { categories, categoryLabel, subLabel, type CategoryId } from '@/data/categories';
 import { haptics } from '@/lib/haptics';
-import { useDraws, useUser, useWallet } from '@/services';
+import { requestCount, unreadCount } from '@/lib/social';
+import { services, useDraws, useUser, useWallet } from '@/services';
 import { currentDrawOf, demandSize, nextItemOf } from '@/sim/engine';
 import type { Draw, Show } from '@/sim/types';
-import { fonts, makeStyles, radius, space, useTheme } from '@/theme';
+import { fixed, fonts, makeStyles, radius, space, useTheme } from '@/theme';
 
 type Filter = 'foryou' | 'all' | CategoryId;
 
@@ -34,10 +35,12 @@ function matches(text: string, q: string) {
 
 function Section({
   title,
+  subtitle,
   onMore,
   children,
 }: {
   title: string;
+  subtitle?: string;
   onMore?: () => void;
   children: React.ReactNode;
 }) {
@@ -46,7 +49,14 @@ function Section({
   return (
     <View style={{ gap: space(1.5) }}>
       <View style={s.sectionHead}>
-        <Txt variant="heading">{title}</Txt>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Txt variant="heading">{title}</Txt>
+          {subtitle ? (
+            <Txt variant="caption" tone="muted">
+              {subtitle}
+            </Txt>
+          ) : null}
+        </View>
         {onMore ? (
           <Tap accessibilityLabel={`See all ${title}`} onPress={onMore} style={s.more}>
             <Txt variant="caption" tone="muted" style={{ fontFamily: fonts.semibold }}>
@@ -69,10 +79,11 @@ export default function HomeScreen() {
   const { draws, shows, creators } = useDraws();
   const user = useUser();
   const { balance } = useWallet();
-  const [filter, setFilter] = useState<Filter>(user.interests.length ? 'foryou' : 'all');
+  const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const inboxCount = unreadCount(user.threads) + requestCount(user.threads);
   useEffect(() => {
     const t = setTimeout(() => setLoading(false), 450);
     return () => clearTimeout(t);
@@ -132,8 +143,8 @@ export default function HomeScreen() {
   };
 
   const chips: { id: Filter; label: string }[] = [
-    ...(user.interests.length ? [{ id: 'foryou' as const, label: 'For you' }] : []),
     { id: 'all', label: 'All' },
+    ...(user.interests.length ? [{ id: 'foryou' as const, label: 'For you' }] : []),
     ...categories.map((x) => ({ id: x.id, label: x.label })),
   ];
   const nothing = liveShows.length + soonShows.length + forYou.length === 0;
@@ -171,6 +182,22 @@ export default function HomeScreen() {
               <Txt variant="bodyStrong">{user.streak.days}</Txt>
             </Tap>
           ) : null}
+          <Tap
+            accessibilityLabel={inboxCount ? `Messages, ${inboxCount} new` : 'Messages'}
+            onPress={() => router.push('/messages')}
+            style={s.inboxBtn}
+            haptic="tap"
+            testID="open-messages"
+          >
+            <MessageCircle size={22} color={c.text} />
+            {inboxCount ? (
+              <View style={s.inboxBadge}>
+                <Txt variant="label" color={fixed.white} style={{ fontSize: 10, lineHeight: 12 }}>
+                  {inboxCount > 9 ? '9+' : inboxCount}
+                </Txt>
+              </View>
+            ) : null}
+          </Tap>
           <Tap
             accessibilityLabel="Your balance. Open profile"
             onPress={() => router.navigate('/profile')}
@@ -231,6 +258,28 @@ export default function HomeScreen() {
           ))}
         </ScrollView>
 
+        {!user.seenHomeTip ? (
+          <View style={s.tip} testID="home-tip">
+            <View style={{ flex: 1, gap: 4 }}>
+              <Txt variant="bodyStrong">How Kismo works</Txt>
+              <Txt variant="caption" tone="muted">
+                Pick an item, buy a ticket for a few euros, and one ticket wins it. Every ticket has
+                a fair, random chance.
+              </Txt>
+            </View>
+            <Tap
+              accessibilityLabel="Got it"
+              onPress={() => services.user.update({ seenHomeTip: true })}
+              style={s.tipBtn}
+              testID="home-tip-close"
+            >
+              <Txt variant="caption" color={c.inverse} style={{ fontFamily: fonts.bold }}>
+                Got it
+              </Txt>
+            </Tap>
+          </View>
+        ) : null}
+
         {loading ? (
           <View style={{ flexDirection: 'row', gap: space(1.5) }}>
             <TileSkeleton />
@@ -254,9 +303,13 @@ export default function HomeScreen() {
         ) : (
           <>
             {liveShows.length > 0 ? (
-              <Section title="Live now" onMore={() => router.navigate('/lives')}>
+              <Section
+                title="Live now"
+                subtitle="Tap a show to watch and buy tickets"
+                onMore={() => router.navigate('/lives')}
+              >
                 <View style={s.grid}>
-                  {liveShows.slice(0, 4).map((sh, i) => (
+                  {liveShows.slice(0, 6).map((sh, i) => (
                     <Animated.View key={sh.id} entering={FadeInDown.delay(i * 40).duration(240)}>
                       <ShowTile
                         show={sh}
@@ -268,21 +321,6 @@ export default function HomeScreen() {
                     </Animated.View>
                   ))}
                 </View>
-              </Section>
-            ) : null}
-
-            {ending.length > 0 ? (
-              <Section title="Ending soon">
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={s.hRow}
-                  style={s.chipScroll}
-                >
-                  {ending.map((d) => (
-                    <ListingTile key={d.id} draw={d} creator={creators[d.creatorId]} width={150} />
-                  ))}
-                </ScrollView>
               </Section>
             ) : null}
 
@@ -309,9 +347,12 @@ export default function HomeScreen() {
             ) : null}
 
             {forYou.length > 0 ? (
-              <Section title={filter === 'foryou' ? 'Picked for you' : 'Listings'}>
+              <Section
+                title="More to win"
+                subtitle="Buy a ticket anytime. The winner is picked when time runs out."
+              >
                 <View style={s.grid}>
-                  {forYou.slice(0, 10).map((d) => (
+                  {ending.map((d) => (
                     <ListingTile
                       key={d.id}
                       draw={d}
@@ -347,6 +388,37 @@ const useStyles = makeStyles((c) => ({
     paddingHorizontal: space(1.25),
     borderRadius: radius.pill,
     backgroundColor: c.surface,
+  },
+  tip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space(1.5),
+    backgroundColor: c.surface,
+    borderRadius: radius.lg,
+    padding: space(2),
+  },
+  tipBtn: {
+    height: 36,
+    paddingHorizontal: space(1.75),
+    borderRadius: radius.pill,
+    backgroundColor: c.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  inboxBtn: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  inboxBadge: {
+    position: 'absolute',
+    top: 2,
+    right: 0,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    paddingHorizontal: 4,
+    backgroundColor: fixed.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1.5,
+    borderColor: c.bg,
   },
   balance: {
     height: 38,

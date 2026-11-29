@@ -33,6 +33,59 @@ export type SellerApplication = {
   appliedAt: number;
 };
 
+export type ChatEntry = { id: string; from: 'me' | 'them'; text: string; ts: number };
+
+export type ThreadStatus = 'open' | 'request-in' | 'request-out';
+
+export type Thread = {
+  id: string;
+  personId: string;
+  name: string;
+  status: ThreadStatus;
+  messages: ChatEntry[];
+  unread: number;
+  updatedAt: number;
+};
+
+export type Friend = { id: string; name: string; status: 'pending' | 'friends'; since: number };
+
+const seededAt = Date.now();
+
+export const seedThreads: Thread[] = [
+  {
+    id: 't-mila',
+    personId: 'mila.k',
+    name: 'mila.k',
+    status: 'request-in',
+    unread: 1,
+    updatedAt: seededAt - 40 * 60_000,
+    messages: [
+      {
+        id: 'm1',
+        from: 'them',
+        text: 'Hey! We were in the same sneaker show. Do you collect Retro 5s too?',
+        ts: seededAt - 40 * 60_000,
+      },
+    ],
+  },
+  {
+    id: 't-noor',
+    personId: 'noor.collects',
+    name: 'noor.collects',
+    status: 'request-in',
+    unread: 1,
+    updatedAt: seededAt - 3 * 3_600_000,
+    messages: [
+      {
+        id: 'm1',
+        from: 'them',
+        text: 'Hi, are you into graded cards? Always looking for people to trade with.',
+        ts: seededAt - 3 * 3_600_000,
+      },
+    ],
+  },
+];
+
 export type UserProfile = {
   onboarded: boolean;
   ageConfirmed: boolean;
@@ -57,6 +110,9 @@ export type UserProfile = {
   seenDraws: string[];
   celebrated: string[];
   seenLiveGuide: boolean;
+  seenHomeTip: boolean;
+  threads: Thread[];
+  friends: Friend[];
 };
 
 export const defaultUser: UserProfile = {
@@ -89,6 +145,9 @@ export const defaultUser: UserProfile = {
   seenDraws: [],
   celebrated: [],
   seenLiveGuide: false,
+  seenHomeTip: false,
+  threads: seedThreads,
+  friends: [],
 };
 
 export { economics } from '@config/economics';
